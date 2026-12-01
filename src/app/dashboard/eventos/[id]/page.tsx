@@ -294,16 +294,23 @@ export default function EventoDetailPage() {
     return () => clearInterval(interval);
   }, [videos]);
 
-  // Auto-scroll to upload progress when it appears
+  // Auto-switch tab + scroll to progress when upload starts
   useEffect(() => {
     if (uploading) {
-      uploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setActiveTab("photos");
+      // Wait for tab switch render, then scroll
+      requestAnimationFrame(() => {
+        uploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
     }
   }, [uploading]);
 
   useEffect(() => {
     if (uploadingVideo) {
-      videoUploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setActiveTab("videos");
+      requestAnimationFrame(() => {
+        videoUploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
     }
   }, [uploadingVideo]);
 
@@ -1713,36 +1720,40 @@ export default function EventoDetailPage() {
         </Link>
       </div>
 
-      {/* Tab switcher: Fotos / Vídeos */}
-      <div className="flex items-center gap-2 mb-6">
-        <button
-          onClick={() => setActiveTab("photos")}
-          className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
-            activeTab === "photos"
-              ? "bg-primary text-white"
-              : "glass hover:bg-white/10 text-muted"
-          }`}
-        >
-          <ImageIcon className="w-4 h-4" />
-          Fotos
-          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "photos" ? "bg-white/20" : "bg-white/5"}`}>
-            {totalPhotos}
-          </span>
-        </button>
-        <button
-          onClick={() => { setActiveTab("videos"); loadVideos(); }}
-          className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
-            activeTab === "videos"
-              ? "bg-primary text-white"
-              : "glass hover:bg-white/10 text-muted"
-          }`}
-        >
-          <Film className="w-4 h-4" />
-          Vídeos
-          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "videos" ? "bg-white/20" : "bg-white/5"}`}>
-            {totalVideos}
-          </span>
-        </button>
+      {/* Tab switcher: Fotos / Vídeos (stacked) */}
+      <div className="flex flex-col gap-2 mb-6">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setActiveTab("photos")}
+            className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
+              activeTab === "photos"
+                ? "bg-primary text-white"
+                : "glass hover:bg-white/10 text-muted"
+            }`}
+          >
+            <ImageIcon className="w-4 h-4" />
+            Fotos
+            <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "photos" ? "bg-white/20" : "bg-white/5"}`}>
+              {totalPhotos}
+            </span>
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => { setActiveTab("videos"); loadVideos(); }}
+            className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
+              activeTab === "videos"
+                ? "bg-primary text-white"
+                : "glass hover:bg-white/10 text-muted"
+            }`}
+          >
+            <Film className="w-4 h-4" />
+            Vídeos
+            <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "videos" ? "bg-white/20" : "bg-white/5"}`}>
+              {totalVideos}
+            </span>
+          </button>
+        </div>
       </div>
 
       {activeTab === "photos" && (<>

@@ -412,57 +412,61 @@ export default function EventoPublicPage() {
           </div>
 
           {/* Filter tabs */}
-          <div className="flex items-center gap-2 mb-8 overflow-x-auto">
-            <button
-              onClick={() => { setShowUnidentified(false); setActiveGalleryTab("photos"); setPage(0); }}
-              className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
-                activeGalleryTab === "photos"
-                  ? "bg-primary text-white"
-                  : "glass hover:bg-white/10 text-muted"
-              }`}
-            >
-              <ImageIcon className="w-4 h-4" />
-              Todas as fotos
-              <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeGalleryTab === "photos" ? "bg-white/20" : "bg-white/5"}`}>
-                {totalPhotos}
-              </span>
-            </button>
-            <button
-              onClick={() => { setActiveGalleryTab("unidentified"); loadUnidentifiedPhotos(); }}
-              disabled={loadingUnidentified}
-              className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
-                activeGalleryTab === "unidentified"
-                  ? "bg-primary text-white"
-                  : "glass hover:bg-white/10 text-muted"
-              }`}
-            >
-              {loadingUnidentified ? (
-                <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <ScanFace className="w-4 h-4" />
-              )}
-              Sem rosto identificado
-              {unidentifiedPhotos.length > 0 && (
-                <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeGalleryTab === "unidentified" ? "bg-white/20" : "bg-white/5"}`}>
-                  {unidentifiedPhotos.length}
-                </span>
-              )}
-            </button>
-            {totalVideos > 0 && (
+          <div className="flex flex-col gap-2 mb-8">
+            <div className="flex items-center gap-2 overflow-x-auto">
               <button
-                onClick={() => { setActiveGalleryTab("videos"); setShowUnidentified(false); }}
+                onClick={() => { setShowUnidentified(false); setActiveGalleryTab("photos"); setPage(0); }}
                 className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
-                  activeGalleryTab === "videos"
+                  activeGalleryTab === "photos"
                     ? "bg-primary text-white"
                     : "glass hover:bg-white/10 text-muted"
                 }`}
               >
-                <Film className="w-4 h-4" />
-                Vídeos
-                <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeGalleryTab === "videos" ? "bg-white/20" : "bg-white/5"}`}>
-                  {totalVideos}
+                <ImageIcon className="w-4 h-4" />
+                Todas as fotos
+                <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeGalleryTab === "photos" ? "bg-white/20" : "bg-white/5"}`}>
+                  {totalPhotos}
                 </span>
               </button>
+              <button
+                onClick={() => { setActiveGalleryTab("unidentified"); loadUnidentifiedPhotos(); }}
+                disabled={loadingUnidentified}
+                className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
+                  activeGalleryTab === "unidentified"
+                    ? "bg-primary text-white"
+                    : "glass hover:bg-white/10 text-muted"
+                }`}
+              >
+                {loadingUnidentified ? (
+                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <ScanFace className="w-4 h-4" />
+                )}
+                Sem rosto identificado
+                {unidentifiedPhotos.length > 0 && (
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeGalleryTab === "unidentified" ? "bg-white/20" : "bg-white/5"}`}>
+                    {unidentifiedPhotos.length}
+                  </span>
+                )}
+              </button>
+            </div>
+            {totalVideos > 0 && (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => { setActiveGalleryTab("videos"); setShowUnidentified(false); }}
+                  className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
+                    activeGalleryTab === "videos"
+                      ? "bg-primary text-white"
+                      : "glass hover:bg-white/10 text-muted"
+                  }`}
+                >
+                  <Film className="w-4 h-4" />
+                  Vídeos
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeGalleryTab === "videos" ? "bg-white/20" : "bg-white/5"}`}>
+                    {totalVideos}
+                  </span>
+                </button>
+              </div>
             )}
           </div>
 
