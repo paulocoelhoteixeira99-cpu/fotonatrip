@@ -79,6 +79,7 @@ export default function EventoPublicPage() {
   const [unidentifiedPhotos, setUnidentifiedPhotos] = useState<Photo[]>([]);
   const [showUnidentified, setShowUnidentified] = useState(false);
   const [loadingUnidentified, setLoadingUnidentified] = useState(false);
+  const [activeGalleryTab, setActiveGalleryTab] = useState<"photos" | "unidentified" | "videos">("photos");
   const { addItem, isInCart } = useCart();
   const supabase = createClient();
   const pendingNavRef = useRef<"first" | "last" | null>(null);
@@ -99,6 +100,7 @@ export default function EventoPublicPage() {
   // Auto-open "sem rosto" tab if URL has ?tab=sem-rosto
   useEffect(() => {
     if (event && searchParams.get("tab") === "sem-rosto") {
+      setActiveGalleryTab("unidentified");
       loadUnidentifiedPhotos();
     }
   }, [event]);
@@ -412,24 +414,24 @@ export default function EventoPublicPage() {
           {/* Filter tabs */}
           <div className="flex items-center gap-2 mb-8 overflow-x-auto">
             <button
-              onClick={() => { setShowUnidentified(false); setPage(0); }}
+              onClick={() => { setShowUnidentified(false); setActiveGalleryTab("photos"); setPage(0); }}
               className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
-                !showUnidentified
+                activeGalleryTab === "photos"
                   ? "bg-primary text-white"
                   : "glass hover:bg-white/10 text-muted"
               }`}
             >
               <ImageIcon className="w-4 h-4" />
               Todas as fotos
-              <span className={`text-xs px-1.5 py-0.5 rounded-full ${!showUnidentified ? "bg-white/20" : "bg-white/5"}`}>
+              <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeGalleryTab === "photos" ? "bg-white/20" : "bg-white/5"}`}>
                 {totalPhotos}
               </span>
             </button>
             <button
-              onClick={loadUnidentifiedPhotos}
+              onClick={() => { setActiveGalleryTab("unidentified"); loadUnidentifiedPhotos(); }}
               disabled={loadingUnidentified}
               className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
-                showUnidentified
+                activeGalleryTab === "unidentified"
                   ? "bg-primary text-white"
                   : "glass hover:bg-white/10 text-muted"
               }`}
@@ -441,15 +443,31 @@ export default function EventoPublicPage() {
               )}
               Sem rosto identificado
               {unidentifiedPhotos.length > 0 && (
-                <span className={`text-xs px-1.5 py-0.5 rounded-full ${showUnidentified ? "bg-white/20" : "bg-white/5"}`}>
+                <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeGalleryTab === "unidentified" ? "bg-white/20" : "bg-white/5"}`}>
                   {unidentifiedPhotos.length}
                 </span>
               )}
             </button>
+            {totalVideos > 0 && (
+              <button
+                onClick={() => { setActiveGalleryTab("videos"); setShowUnidentified(false); }}
+                className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
+                  activeGalleryTab === "videos"
+                    ? "bg-primary text-white"
+                    : "glass hover:bg-white/10 text-muted"
+                }`}
+              >
+                <Film className="w-4 h-4" />
+                Vídeos
+                <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeGalleryTab === "videos" ? "bg-white/20" : "bg-white/5"}`}>
+                  {totalVideos}
+                </span>
+              </button>
+            )}
           </div>
 
-          {/* Unidentified photos grid */}
-          {showUnidentified ? (
+          {/* Tab content */}
+          {activeGalleryTab === "unidentified" ? (
             unidentifiedPhotos.length === 0 ? (
               <div className="glass rounded-2xl p-10 text-center">
                 <ImageIcon className="w-12 h-12 text-muted/30 mx-auto mb-4" />
@@ -509,6 +527,92 @@ export default function EventoPublicPage() {
                                   photographer_id: photogId,
                                   price_cents: photo.price_cents,
                                   watermark_url: url,
+                                });
+                              }}
+                              className="flex items-center gap-1 text-[11px] text-foreground bg-white/10 hover:bg-primary hover:text-white px-2.5 py-1 rounded-full transition-colors"
+                            >
+                              <ShoppingCart className="w-3 h-3" />
+                              Adicionar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : activeGalleryTab === "videos" ? (
+            /* Videos grid */
+            videos.length === 0 ? (
+              <div className="glass rounded-2xl p-10 text-center">
+                <Film className="w-12 h-12 text-muted/30 mx-auto mb-4" />
+                <p className="text-muted text-sm">Nenhum vídeo disponível neste evento.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {videos.map((video) => {
+                  const thumbUrl = video.thumbnail_path ? getPhotoUrl(video.thumbnail_path) : "";
+                  const inCart = isInCart(video.id);
+
+                  return (
+                    <div
+                      key={video.id}
+                      className="group glass rounded-2xl overflow-hidden hover:-translate-y-1 transition-all"
+                    >
+                      <div
+                        className="aspect-video overflow-hidden relative cursor-pointer"
+                        onClick={() => setPlayingVideo(video)}
+                      >
+                        {thumbUrl && (
+                          <img
+                            src={thumbUrl}
+                            alt=""
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            loading="lazy"
+                          />
+                        )}
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/40 transition-colors">
+                          <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <Play className="w-6 h-6 text-white ml-0.5" />
+                          </div>
+                        </div>
+                        {video.duration_ms && (
+                          <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">
+                            {formatDuration(video.duration_ms)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-3">
+                        {photographerNames.size > 1 && video.photographer_id && (
+                          <p className="text-[10px] text-muted mb-1 truncate">
+                            Vídeo por {photographerNames.get(video.photographer_id) || "Fotógrafo"}
+                          </p>
+                        )}
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold">
+                            {formatPrice(video.price_cents)}
+                          </span>
+                          {inCart ? (
+                            <span className="flex items-center gap-1 text-[11px] text-primary bg-primary/10 px-2.5 py-1 rounded-full">
+                              <Check className="w-3 h-3" />
+                              No carrinho
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                const photogId = video.photographer_id || event!.photographer_id;
+                                const photogName = (video.photographer_id && photographerNames.get(video.photographer_id))
+                                  || photographer?.business_name || photographer?.full_name || "";
+                                addItem({
+                                  photo_id: video.id,
+                                  event_id: event!.id,
+                                  event_title: event!.title,
+                                  photographer_name: photogName,
+                                  photographer_id: photogId,
+                                  price_cents: video.price_cents,
+                                  watermark_url: thumbUrl,
+                                  is_video: true,
                                 });
                               }}
                               className="flex items-center gap-1 text-[11px] text-foreground bg-white/10 hover:bg-primary hover:text-white px-2.5 py-1 rounded-full transition-colors"
@@ -661,93 +765,6 @@ export default function EventoPublicPage() {
                 </div>
               )}
             </>
-          )}
-          {/* Videos section */}
-          {totalVideos > 0 && (
-            <div className="mt-16">
-              <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-                <Film className="w-5 h-5 text-primary" />
-                Vídeos
-                <span className="text-sm font-normal text-muted">({totalVideos})</span>
-              </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {videos.map((video) => {
-                  const thumbUrl = video.thumbnail_path ? getPhotoUrl(video.thumbnail_path) : "";
-                  const inCart = isInCart(video.id);
-
-                  return (
-                    <div
-                      key={video.id}
-                      className="group glass rounded-2xl overflow-hidden hover:-translate-y-1 transition-all"
-                    >
-                      <div
-                        className="aspect-video overflow-hidden relative cursor-pointer"
-                        onClick={() => setPlayingVideo(video)}
-                      >
-                        {thumbUrl && (
-                          <img
-                            src={thumbUrl}
-                            alt=""
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            loading="lazy"
-                          />
-                        )}
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/40 transition-colors">
-                          <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <Play className="w-6 h-6 text-white ml-0.5" />
-                          </div>
-                        </div>
-                        {video.duration_ms && (
-                          <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">
-                            {formatDuration(video.duration_ms)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="p-3">
-                        {photographerNames.size > 1 && video.photographer_id && (
-                          <p className="text-[10px] text-muted mb-1 truncate">
-                            Vídeo por {photographerNames.get(video.photographer_id) || "Fotógrafo"}
-                          </p>
-                        )}
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-semibold">
-                            {formatPrice(video.price_cents)}
-                          </span>
-                          {inCart ? (
-                            <span className="flex items-center gap-1 text-[11px] text-primary bg-primary/10 px-2.5 py-1 rounded-full">
-                              <Check className="w-3 h-3" />
-                              No carrinho
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => {
-                                const photogId = video.photographer_id || event!.photographer_id;
-                                const photogName = (video.photographer_id && photographerNames.get(video.photographer_id))
-                                  || photographer?.business_name || photographer?.full_name || "";
-                                addItem({
-                                  photo_id: video.id,
-                                  event_id: event!.id,
-                                  event_title: event!.title,
-                                  photographer_name: photogName,
-                                  photographer_id: photogId,
-                                  price_cents: video.price_cents,
-                                  watermark_url: thumbUrl,
-                                  is_video: true,
-                                });
-                              }}
-                              className="flex items-center gap-1 text-[11px] text-foreground bg-white/10 hover:bg-primary hover:text-white px-2.5 py-1 rounded-full transition-colors"
-                            >
-                              <ShoppingCart className="w-3 h-3" />
-                              Adicionar
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
           )}
 
         </div>

@@ -149,8 +149,9 @@ export default function EventoDetailPage() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [videoUploadProgress, setVideoUploadProgress] = useState(0);
   const [videoUploadFile, setVideoUploadFile] = useState("");
-  const [activeTab, setActiveTab] = useState<"photos" | "videos">("photos");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadProgressRef = useRef<HTMLDivElement | null>(null);
+  const videoUploadProgressRef = useRef<HTMLDivElement | null>(null);
   const supabase = createClient();
   const router = useRouter();
 
@@ -260,11 +261,37 @@ export default function EventoDetailPage() {
         setPhotographerCounts(counts);
       }
 
+      loadVideos();
       setLoading(false);
     }
 
     load();
   }, [id]);
+
+  // Poll for processing videos status every 10s
+  useEffect(() => {
+    const hasProcessing = videos.some((v) => v.status === "processing");
+    if (!hasProcessing) return;
+
+    const interval = setInterval(async () => {
+      const { data } = await supabase
+        .from("videos")
+        .select("id, status")
+        .eq("event_id", id)
+        .eq("status", "processing");
+
+      if (!data || data.length === 0) {
+        // All done processing — reload full video list
+        loadVideos();
+        clearInterval(interval);
+      } else {
+        // Some finished — reload to update UI
+        loadVideos();
+      }
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [videos]);
 
   async function fetchPhotosPage(pageNum: number, filter: string) {
     setLoadingPhotos(true);
@@ -352,6 +379,7 @@ export default function EventoDetailPage() {
     setUploadingVideo(true);
     setVideoUploadProgress(0);
     setVideoUploadFile(file.name);
+    setTimeout(() => videoUploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
 
     try {
       const result = await uploadVideo(
@@ -562,6 +590,7 @@ export default function EventoDetailPage() {
 
     setUploading(true);
     setUploadProgress({ done: 0, total: fileList.length });
+    setTimeout(() => uploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
 
     const abort = new AbortController();
     abortRef.current = abort;
@@ -1001,6 +1030,21 @@ export default function EventoDetailPage() {
             disabled={uploading}
           />
         </label>
+          <label className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap">
+            {uploadingVideo ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Film className="w-4 h-4" />
+            )}
+            {uploadingVideo ? "Enviando..." : "Enviar vídeo"}
+            <input
+              type="file"
+              accept="video/mp4,video/quicktime,.mp4,.mov"
+              className="hidden"
+              onChange={handleVideoSelect}
+              disabled={uploadingVideo}
+            />
+          </label>
         </div>
       </div>
 
@@ -1657,42 +1701,11 @@ export default function EventoDetailPage() {
         </Link>
       </div>
 
-      {/* Tab switcher: Fotos / Videos */}
-      <div className="flex items-center gap-2 mb-6">
-        <button
-          onClick={() => setActiveTab("photos")}
-          className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
-            activeTab === "photos"
-              ? "bg-primary text-white"
-              : "glass hover:bg-white/10 text-muted"
-          }`}
-        >
-          <ImageIcon className="w-4 h-4" />
-          Fotos
-          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "photos" ? "bg-white/20" : "bg-white/5"}`}>
-            {event.photo_count}
-          </span>
-        </button>
-        <button
-          onClick={() => { setActiveTab("videos"); loadVideos(); }}
-          className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
-            activeTab === "videos"
-              ? "bg-primary text-white"
-              : "glass hover:bg-white/10 text-muted"
-          }`}
-        >
-          <Film className="w-4 h-4" />
-          Vídeos
-          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "videos" ? "bg-white/20" : "bg-white/5"}`}>
-            {event.video_count || 0}
-          </span>
-        </button>
-      </div>
-
-      {activeTab === "photos" && (<>
+      {/* Photos section */}
+      <>
       {/* Upload progress bar */}
       {uploading && (
-        <div className="glass rounded-2xl p-5 mb-6">
+        <div ref={uploadProgressRef} className="glass rounded-2xl p-5 mb-6">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm font-medium flex items-center gap-2">
               <ScanFace className="w-4 h-4 text-primary animate-pulse" />
@@ -1871,111 +1884,97 @@ export default function EventoDetailPage() {
           </div>
         );
       })()}
-      </>)}
+      </>
 
-      {activeTab === "videos" && (
-        <div>
-          {/* Upload button */}
-          <div className="flex items-center gap-3 mb-6">
-            <label className="flex items-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-3 rounded-xl font-medium transition-colors cursor-pointer text-sm">
-              {uploadingVideo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Film className="w-4 h-4" />}
-              {uploadingVideo ? "Enviando..." : "Enviar vídeo"}
-              <input
-                type="file"
-                accept="video/mp4,video/quicktime,.mp4,.mov"
-                className="hidden"
-                onChange={handleVideoSelect}
-                disabled={uploadingVideo}
-              />
-            </label>
-            {!event.video_price_cents && (
-              <p className="text-xs text-yellow-400 flex items-center gap-1">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Defina o preço dos vídeos nas configurações do evento.
-              </p>
-            )}
+      {/* Video upload progress */}
+      {uploadingVideo && (
+        <div ref={videoUploadProgressRef} className="glass rounded-2xl p-5 mb-6 mt-6">
+          <div className="flex justify-between text-sm mb-2">
+            <span className="flex items-center gap-2 text-muted">
+              <Film className="w-4 h-4 text-primary" />
+              <span className="truncate max-w-[60%]">{videoUploadFile}</span>
+            </span>
+            <span className="text-primary font-medium">{videoUploadProgress}%</span>
           </div>
+          <div className="w-full h-3 bg-white/5 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-primary rounded-full transition-all duration-300"
+              style={{ width: `${videoUploadProgress}%` }}
+            />
+          </div>
+          <p className="text-xs text-muted mt-2">
+            Após o envio, a watermark será processada em background. O vídeo ficará disponível em alguns minutos.
+          </p>
+        </div>
+      )}
 
-          {/* Upload progress */}
-          {uploadingVideo && (
-            <div className="glass rounded-2xl p-5 mb-6">
-              <div className="flex justify-between text-sm mb-2">
-                <span className="text-muted truncate max-w-[70%]">{videoUploadFile}</span>
-                <span className="text-primary font-medium">{videoUploadProgress}%</span>
-              </div>
-              <div className="w-full h-3 bg-white/5 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-primary rounded-full transition-all duration-300"
-                  style={{ width: `${videoUploadProgress}%` }}
-                />
-              </div>
-              <p className="text-xs text-muted mt-2">
-                Após o envio, a watermark será processada em background. O vídeo ficará disponível em alguns minutos.
-              </p>
-            </div>
-          )}
+      {!event.video_price_cents && (videos.length > 0 || uploadingVideo) && (
+        <p className="text-xs text-yellow-400 flex items-center gap-1 mt-4 mb-2">
+          <AlertTriangle className="w-3.5 h-3.5" />
+          Defina o preço dos vídeos nas configurações do evento.
+        </p>
+      )}
 
-          {/* Video grid */}
-          {videos.length === 0 && !uploadingVideo ? (
-            <div className="glass rounded-2xl p-10 text-center">
-              <Film className="w-12 h-12 text-muted/30 mx-auto mb-4" />
-              <p className="text-muted text-sm">Nenhum vídeo enviado ainda.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {videos.map((video) => {
-                const thumbUrl = video.thumbnail_path ? getPhotoUrl(video.thumbnail_path) : "";
+      {/* Videos section */}
+      {(videos.length > 0 || uploadingVideo) && (
+        <div className="mt-8">
+          <h3 className="text-sm font-semibold text-muted mb-4 flex items-center gap-2">
+            <Film className="w-4 h-4 text-primary" />
+            Vídeos ({totalVideos})
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {videos.map((video) => {
+              const thumbUrl = video.thumbnail_path ? getPhotoUrl(video.thumbnail_path) : "";
 
-                return (
-                  <div key={video.id} className="group glass rounded-2xl overflow-hidden">
-                    <div className="aspect-video overflow-hidden relative bg-surface-light">
-                      {thumbUrl && (
-                        <img
-                          src={thumbUrl}
-                          alt=""
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                      )}
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center">
-                          <Film className="w-5 h-5 text-white" />
-                        </div>
+              return (
+                <div key={video.id} className="group glass rounded-2xl overflow-hidden">
+                  <div className="aspect-video overflow-hidden relative bg-surface-light">
+                    {thumbUrl && (
+                      <img
+                        src={thumbUrl}
+                        alt=""
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                    )}
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center">
+                        <Film className="w-5 h-5 text-white" />
                       </div>
-                      {video.duration_ms && (
-                        <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">
-                          {formatDuration(video.duration_ms)}
-                        </span>
-                      )}
-                      {video.status === "processing" && (
-                        <span className="absolute top-2 left-2 bg-yellow-500/80 text-white text-[10px] px-2 py-0.5 rounded flex items-center gap-1">
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                          Processando...
-                        </span>
-                      )}
-                      {video.status === "failed" && (
-                        <span className="absolute top-2 left-2 bg-red-500/80 text-white text-[10px] px-2 py-0.5 rounded">
-                          Falhou
-                        </span>
-                      )}
                     </div>
-                    <div className="p-3 flex items-center justify-between">
-                      <span className="text-xs text-muted truncate max-w-[60%]">
-                        {video.original_filename || "Video"}
+                    {video.duration_ms && (
+                      <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">
+                        {formatDuration(video.duration_ms)}
                       </span>
-                      <button
-                        onClick={() => handleDeleteVideo(video)}
-                        className="text-red-400 hover:text-red-300 transition-colors p-1"
-                        title="Excluir video"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    )}
+                    {video.status === "processing" && (
+                      <span className="absolute top-2 left-2 bg-yellow-500/80 text-white text-[10px] px-2 py-0.5 rounded flex items-center gap-1">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Processando...
+                      </span>
+                    )}
+                    {video.status === "failed" && (
+                      <span className="absolute top-2 left-2 bg-red-500/80 text-white text-[10px] px-2 py-0.5 rounded">
+                        Falhou
+                      </span>
+                    )}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                  <div className="p-3 flex items-center justify-between">
+                    <span className="text-xs text-muted truncate max-w-[60%]">
+                      {video.original_filename || "Video"}
+                    </span>
+                    <button
+                      onClick={() => handleDeleteVideo(video)}
+                      className="text-red-400 hover:text-red-300 transition-colors p-1"
+                      title="Excluir vídeo"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
           {/* Video pagination */}
           {totalVideos > VIDEOS_PER_PAGE && (
