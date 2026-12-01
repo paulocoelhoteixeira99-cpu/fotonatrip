@@ -149,6 +149,7 @@ export default function EventoDetailPage() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [videoUploadProgress, setVideoUploadProgress] = useState(0);
   const [videoUploadFile, setVideoUploadFile] = useState("");
+  const [activeTab, setActiveTab] = useState<"photos" | "videos">("photos");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const uploadProgressRef = useRef<HTMLDivElement | null>(null);
   const videoUploadProgressRef = useRef<HTMLDivElement | null>(null);
@@ -1701,8 +1702,39 @@ export default function EventoDetailPage() {
         </Link>
       </div>
 
-      {/* Photos section */}
-      <>
+      {/* Tab switcher: Fotos / Vídeos */}
+      <div className="flex items-center gap-2 mb-6">
+        <button
+          onClick={() => setActiveTab("photos")}
+          className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
+            activeTab === "photos"
+              ? "bg-primary text-white"
+              : "glass hover:bg-white/10 text-muted"
+          }`}
+        >
+          <ImageIcon className="w-4 h-4" />
+          Fotos
+          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "photos" ? "bg-white/20" : "bg-white/5"}`}>
+            {totalPhotos}
+          </span>
+        </button>
+        <button
+          onClick={() => { setActiveTab("videos"); loadVideos(); }}
+          className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
+            activeTab === "videos"
+              ? "bg-primary text-white"
+              : "glass hover:bg-white/10 text-muted"
+          }`}
+        >
+          <Film className="w-4 h-4" />
+          Vídeos
+          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "videos" ? "bg-white/20" : "bg-white/5"}`}>
+            {totalVideos}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === "photos" && (<>
       {/* Upload progress bar */}
       {uploading && (
         <div ref={uploadProgressRef} className="glass rounded-2xl p-5 mb-6">
@@ -1884,8 +1916,9 @@ export default function EventoDetailPage() {
           </div>
         );
       })()}
-      </>
+      </>)}
 
+      {activeTab === "videos" && (<>
       {/* Video upload progress */}
       {uploadingVideo && (
         <div ref={videoUploadProgressRef} className="glass rounded-2xl p-5 mb-6 mt-6">
@@ -1908,20 +1941,24 @@ export default function EventoDetailPage() {
         </div>
       )}
 
-      {!event.video_price_cents && (videos.length > 0 || uploadingVideo) && (
+      {!event.video_price_cents && (
         <p className="text-xs text-yellow-400 flex items-center gap-1 mt-4 mb-2">
           <AlertTriangle className="w-3.5 h-3.5" />
           Defina o preço dos vídeos nas configurações do evento.
         </p>
       )}
 
-      {/* Videos section */}
-      {(videos.length > 0 || uploadingVideo) && (
-        <div className="mt-8">
-          <h3 className="text-sm font-semibold text-muted mb-4 flex items-center gap-2">
-            <Film className="w-4 h-4 text-primary" />
-            Vídeos ({totalVideos})
-          </h3>
+      {/* Videos grid */}
+      {videos.length === 0 && !uploadingVideo ? (
+        <div className="glass rounded-2xl text-center py-16">
+          <Film className="w-12 h-12 text-muted/30 mx-auto mb-4" />
+          <p className="text-muted mb-1">Nenhum vídeo neste evento.</p>
+          <p className="text-muted text-sm">
+            Clique em &quot;Enviar vídeo&quot; para começar.
+          </p>
+        </div>
+      ) : videos.length > 0 ? (
+        <div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {videos.map((video) => {
               const thumbUrl = video.thumbnail_path ? getPhotoUrl(video.thumbnail_path) : "";
@@ -1999,7 +2036,8 @@ export default function EventoDetailPage() {
             </div>
           )}
         </div>
-      )}
+      ) : null}
+      </>)}
 
       {/* Photo preview lightbox */}
       {previewPhoto && (
