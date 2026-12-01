@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     // Get order items with photo/event info for MP additional_info
     const { data: orderItems } = await supabase
       .from("order_items")
-      .select("id, photographer_id, price_cents, photos(event_id, events(title, is_shared))")
+      .select("id, photo_id, video_id, photographer_id, price_cents, photos(event_id, events(title, is_shared)), videos(event_id, events(title, is_shared))")
       .eq("order_id", orderId);
 
     if (order && orderItems?.length) {
@@ -61,7 +61,11 @@ export async function POST(req: NextRequest) {
       const photographerIds = [...new Set(orderItems.map((item) => item.photographer_id))];
       // Check if any event is shared — shared events ALWAYS go through platform
       const hasSharedEvent = orderItems.some(
-        (item: Record<string, unknown>) => (item.photos as Record<string, unknown>)?.events && ((item.photos as Record<string, unknown>).events as Record<string, unknown>)?.is_shared
+        (item: Record<string, unknown>) => {
+          const photoEvent = (item.photos as Record<string, unknown>)?.events as Record<string, unknown> | undefined;
+          const videoEvent = (item.videos as Record<string, unknown>)?.events as Record<string, unknown> | undefined;
+          return photoEvent?.is_shared || videoEvent?.is_shared;
+        }
       );
 
       if (photographerIds.length === 1 && !hasSharedEvent) {
@@ -97,7 +101,8 @@ export async function POST(req: NextRequest) {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fotonatrip.com.br";
 
     // Build items for additional_info
-    const eventTitle = (orderItems?.[0] as any)?.photos?.events?.title || "Evento";
+    const firstItem = orderItems?.[0] as any;
+    const eventTitle = firstItem?.photos?.events?.title || firstItem?.videos?.events?.title || "Evento";
     const itemCount = orderItems?.length || 1;
     const mpItems = [{
       id: orderId,

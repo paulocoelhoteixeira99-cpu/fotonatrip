@@ -5,50 +5,78 @@ const CDN_URL = process.env.NEXT_PUBLIC_CDN_URL || "";
 
 export async function GET(request: NextRequest) {
   const photoId = request.nextUrl.searchParams.get("photo_id");
-  if (!photoId) {
-    return NextResponse.json({ error: "photo_id required" }, { status: 400 });
+  const videoId = request.nextUrl.searchParams.get("video_id");
+
+  if (!photoId && !videoId) {
+    return NextResponse.json({ error: "photo_id or video_id required" }, { status: 400 });
   }
 
   const supabase = await createClient();
 
-  // Verify user is authenticated
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Get the photo with event info
-  const { data: photo } = await supabase
-    .from("photos")
-    .select("storage_path, original_filename, photographer_id, event_id, events!inner(photographer_id)")
-    .eq("id", photoId)
-    .single();
+  let storagePath: string;
+  let filename: string;
+  let contentType: string;
+  let photographerId: string;
+  let eventPhotographerId: string;
 
-  if (!photo) {
-    return NextResponse.json({ error: "Photo not found" }, { status: 404 });
+  if (videoId) {
+    const { data: video } = await supabase
+      .from("videos")
+      .select("storage_path, original_filename, photographer_id, event_id, events!inner(photographer_id)")
+      .eq("id", videoId)
+      .single();
+
+    if (!video) {
+      return NextResponse.json({ error: "Video not found" }, { status: 404 });
+    }
+
+    storagePath = video.storage_path;
+    filename = video.original_filename || `fotonatrip-${videoId.slice(0, 8)}.mp4`;
+    contentType = "video/mp4";
+    photographerId = video.photographer_id;
+    eventPhotographerId = (video.events as unknown as { photographer_id: string }).photographer_id;
+  } else {
+    const { data: photo } = await supabase
+      .from("photos")
+      .select("storage_path, original_filename, photographer_id, event_id, events!inner(photographer_id)")
+      .eq("id", photoId!)
+      .single();
+
+    if (!photo) {
+      return NextResponse.json({ error: "Photo not found" }, { status: 404 });
+    }
+
+    storagePath = photo.storage_path;
+    filename = photo.original_filename || `fotonatrip-${photoId!.slice(0, 8)}.jpg`;
+    contentType = photo.storage_path.endsWith(".png") ? "image/png" : "image/jpeg";
+    photographerId = photo.photographer_id;
+    eventPhotographerId = (photo.events as unknown as { photographer_id: string }).photographer_id;
   }
 
-  // Check if user is admin
+  // Check permissions
   const { data: profile } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .single();
   const isAdmin = profile?.role === "admin";
-
-  // Allow if user is the photographer who uploaded OR the event owner
-  const isPhotographer = photo.photographer_id === user.id;
-  const eventData = photo.events as unknown as { photographer_id: string };
-  const isEventOwner = eventData.photographer_id === user.id;
+  const isPhotographer = photographerId === user.id;
+  const isEventOwner = eventPhotographerId === user.id;
 
   let orderItem: { id: string } | null = null;
 
   if (!isAdmin && !isPhotographer && !isEventOwner) {
-    // Otherwise, verify user has a paid order containing this photo
-    const { data: item } = await supabase
-      .from("order_items")
-      .select("id, photo_id, orders!inner(id, client_id, status)")
-      .eq("photo_id", photoId)
+    // Check for paid order containing this item
+    const query = videoId
+      ? supabase.from("order_items").select("id, orders!inner(id, client_id, status)").eq("video_id", videoId)
+      : supabase.from("order_items").select("id, orders!inner(id, client_id, status)").eq("photo_id", photoId!);
+
+    const { data: item } = await query
       .eq("orders.client_id", user.id)
       .eq("orders.status", "paid")
       .limit(1)
@@ -60,18 +88,17 @@ export async function GET(request: NextRequest) {
     orderItem = item;
   }
 
-  // Fetch original from CDN (server-side, no CORS issues)
-  const photoUrl = `${CDN_URL}/${photo.storage_path}`;
-  const res = await fetch(photoUrl);
+  // Fetch file from CDN
+  const fileUrl = `${CDN_URL}/${storagePath}`;
+  const res = await fetch(fileUrl);
 
   if (!res.ok) {
-    return NextResponse.json({ error: "Failed to fetch photo" }, { status: 502 });
+    return NextResponse.json({ error: "Failed to fetch file" }, { status: 502 });
   }
 
   const blob = await res.blob();
-  const filename = photo.original_filename || `fotonatrip-${photoId.slice(0, 8)}.jpg`;
 
-  // Track download (only for client purchases)
+  // Track download
   if (orderItem) {
     await supabase
       .from("order_items")
@@ -81,7 +108,8 @@ export async function GET(request: NextRequest) {
 
   return new NextResponse(blob, {
     headers: {
-      "Content-Type": blob.type || "image/jpeg",
+      "Content-Type": contentType,
+      "Content-Length": String(blob.size),
       "Content-Disposition": `attachment; filename="${filename}"`,
       "Cache-Control": "private, no-cache",
     },

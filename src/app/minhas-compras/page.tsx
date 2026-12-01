@@ -16,7 +16,9 @@ import {
   XCircle,
   Loader2,
   RefreshCw,
+  Film,
 } from "lucide-react";
+import { formatDuration } from "@/lib/video";
 
 interface OrderWithItems {
   id: string;
@@ -25,13 +27,19 @@ interface OrderWithItems {
   created_at: string;
   items: {
     id: string;
-    photo_id: string;
+    photo_id: string | null;
+    video_id: string | null;
     price_cents: number;
     downloaded_at: string | null;
     photo: {
       storage_path: string;
       watermark_path: string | null;
-    };
+    } | null;
+    video: {
+      storage_path: string;
+      thumbnail_path: string | null;
+      duration_ms: number | null;
+    } | null;
   }[];
 }
 
@@ -40,6 +48,7 @@ export default function MinhasComprasPage() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [checkingPayment, setCheckingPayment] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({});
   const supabase = createClient();
 
   useEffect(() => {
@@ -55,8 +64,9 @@ export default function MinhasComprasPage() {
       .select(`
         id, status, total_cents, created_at, payment_id,
         order_items (
-          id, photo_id, price_cents, downloaded_at,
-          photos:photo_id (storage_path, watermark_path)
+          id, photo_id, video_id, price_cents, downloaded_at,
+          photos:photo_id (storage_path, watermark_path),
+          videos:video_id (storage_path, thumbnail_path, duration_ms)
         )
       `)
       .eq("client_id", user.id)
@@ -76,7 +86,8 @@ export default function MinhasComprasPage() {
         ...order,
         items: order.order_items?.map((item: any) => ({
           ...item,
-          photo: item.photos,
+          photo: item.photos || null,
+          video: item.videos || null,
         })) || [],
       }));
       setOrders(mapped);
@@ -85,25 +96,81 @@ export default function MinhasComprasPage() {
   }
 
   async function handleDownload(item: OrderWithItems["items"][0]) {
-    setDownloading(item.id);
+    const isVideo = !!item.video_id;
 
-    try {
-      // Use a hidden link pointing to the API download endpoint
-      // This works better on mobile than blob URLs
-      const a = document.createElement("a");
-      a.href = `/api/download?photo_id=${item.photo_id}`;
-      a.download = `fotonatrip-${item.photo_id.slice(0, 8)}.jpg`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } catch {
-      // Fallback: open CDN URL directly
-      const photoUrl = getPhotoUrl(item.photo.storage_path);
-      window.open(photoUrl, "_blank");
+    if (isVideo) {
+      // Video: download with progress tracking
+      const itemKey = item.id;
+      setDownloadProgress((prev) => ({ ...prev, [itemKey]: 0 }));
+
+      try {
+        const url = `/api/download?video_id=${item.video_id}`;
+        const response = await fetch(url);
+
+        if (!response.ok) throw new Error("Download failed");
+
+        const contentLength = Number(response.headers.get("Content-Length"));
+        const reader = response.body!.getReader();
+        const chunks: BlobPart[] = [];
+        let loaded = 0;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.length;
+          if (contentLength > 0) {
+            setDownloadProgress((prev) => ({
+              ...prev,
+              [itemKey]: Math.round((loaded / contentLength) * 100),
+            }));
+          }
+        }
+
+        const blob = new Blob(chunks, { type: "video/mp4" });
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = `fotonatrip-${item.video_id!.slice(0, 8)}.mp4`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(blobUrl);
+
+        setDownloadProgress((prev) => ({ ...prev, [itemKey]: 100 }));
+        setTimeout(() => {
+          setDownloadProgress((prev) => {
+            const next = { ...prev };
+            delete next[itemKey];
+            return next;
+          });
+        }, 2000);
+      } catch {
+        alert("Erro no download. Tente novamente.");
+        setDownloadProgress((prev) => {
+          const next = { ...prev };
+          delete next[itemKey];
+          return next;
+        });
+      }
+    } else {
+      // Photo: existing simple download
+      setDownloading(item.id);
+      try {
+        const a = document.createElement("a");
+        a.href = `/api/download?photo_id=${item.photo_id}`;
+        a.download = `fotonatrip-${item.photo_id!.slice(0, 8)}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } catch {
+        if (item.photo) {
+          const photoUrl = getPhotoUrl(item.photo.storage_path);
+          window.open(photoUrl, "_blank");
+        }
+      }
+      setTimeout(() => setDownloading(null), 1500);
     }
-
-    // Small delay so user sees loading state
-    setTimeout(() => setDownloading(null), 1500);
   }
 
   const [checkMessage, setCheckMessage] = useState<string | null>(null);
@@ -235,22 +302,33 @@ export default function MinhasComprasPage() {
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-4">
                       {order.items.map((item) => {
-                        const thumbUrl = item.photo?.watermark_path || item.photo?.storage_path;
-                        const url = thumbUrl ? getPhotoUrl(thumbUrl) : "";
+                        const isVideo = !!item.video_id;
+                        const thumbUrl = isVideo
+                          ? (item.video?.thumbnail_path ? getPhotoUrl(item.video.thumbnail_path) : "")
+                          : (item.photo?.watermark_path || item.photo?.storage_path
+                              ? getPhotoUrl(item.photo.watermark_path || item.photo.storage_path!)
+                              : "");
+                        const progress = downloadProgress[item.id];
 
                         return (
                           <div key={item.id} className="flex flex-col gap-2">
-                            <div className="relative group aspect-[3/4] rounded-xl overflow-hidden bg-surface-light">
-                              {url && (
+                            <div className={`relative group ${isVideo ? "aspect-video" : "aspect-[3/4]"} rounded-xl overflow-hidden bg-surface-light`}>
+                              {thumbUrl && (
                                 <img
-                                  src={url}
+                                  src={thumbUrl}
                                   alt=""
                                   className="w-full h-full object-cover"
                                   loading="lazy"
                                 />
                               )}
+                              {isVideo && (
+                                <div className="absolute top-2 left-2 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded flex items-center gap-1">
+                                  <Film className="w-3 h-3" />
+                                  {item.video?.duration_ms ? formatDuration(item.video.duration_ms) : "Video"}
+                                </div>
+                              )}
                               {/* Desktop hover overlay */}
-                              {order.status === "paid" && (
+                              {order.status === "paid" && progress === undefined && (
                                 <button
                                   onClick={() => handleDownload(item)}
                                   disabled={downloading === item.id}
@@ -262,18 +340,36 @@ export default function MinhasComprasPage() {
                                     <div className="flex flex-col items-center gap-1">
                                       <Download className="w-6 h-6 text-white" />
                                       <span className="text-white text-xs font-medium">
-                                        Baixar original
+                                        Baixar{isVideo ? " vídeo" : ""}
                                       </span>
                                     </div>
                                   )}
                                 </button>
+                              )}
+                              {progress !== undefined && (
+                                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 rounded-xl">
+                                  {progress < 100 ? (
+                                    <>
+                                      <Loader2 className="w-6 h-6 text-primary animate-spin mb-2" />
+                                      <span className="text-white text-sm font-medium">{progress}%</span>
+                                      <div className="w-3/4 h-1.5 bg-white/20 rounded-full mt-2 overflow-hidden">
+                                        <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progress}%` }} />
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CheckCircle className="w-6 h-6 text-primary mb-1" />
+                                      <span className="text-primary text-xs font-medium">Download concluído!</span>
+                                    </>
+                                  )}
+                                </div>
                               )}
                             </div>
                             {/* Always-visible download button */}
                             {order.status === "paid" && (
                               <button
                                 onClick={() => handleDownload(item)}
-                                disabled={downloading === item.id}
+                                disabled={downloading === item.id || progress !== undefined}
                                 className="flex items-center justify-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary py-2 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
                               >
                                 {downloading === item.id ? (
@@ -281,7 +377,7 @@ export default function MinhasComprasPage() {
                                 ) : (
                                   <Download className="w-3.5 h-3.5" />
                                 )}
-                                Baixar
+                                Baixar{isVideo ? " vídeo" : ""}
                               </button>
                             )}
                           </div>

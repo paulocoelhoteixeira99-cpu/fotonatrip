@@ -145,8 +145,13 @@ export default function CarrinhoPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          items: items.filter((i) => !i.is_package).map((i) => ({
+          items: items.filter((i) => !i.is_package && !i.is_video).map((i) => ({
             photo_id: i.photo_id,
+            event_id: i.event_id,
+            photographer_id: i.photographer_id,
+          })),
+          video_items: items.filter((i) => i.is_video).map((i) => ({
+            video_id: i.photo_id,
             event_id: i.event_id,
             photographer_id: i.photographer_id,
           })),

@@ -33,6 +33,7 @@ export default function NovoEventoPage() {
   const [scheduledAt, setScheduledAt] = useState("");
   const [priceInput, setPriceInput] = useState("15,00");
   const [packagePriceInput, setPackagePriceInput] = useState("");
+  const [videoPriceInput, setVideoPriceInput] = useState("");
   const [isShared, setIsShared] = useState(false);
   const [commissionPct, setCommissionPct] = useState("10");
   const [cities, setCities] = useState<string[]>([]);
@@ -84,6 +85,16 @@ export default function NovoEventoPage() {
       return;
     }
 
+    const videoCents = videoPriceInput
+      ? Math.round(parseFloat(videoPriceInput.replace(",", ".")) * 100)
+      : null;
+
+    if (videoCents !== null && (isNaN(videoCents) || videoCents <= 0)) {
+      setError("Informe um preço válido para vídeos ou deixe em branco.");
+      setLoading(false);
+      return;
+    }
+
     if (status === "scheduled" && !scheduledAt) {
       setError("Informe a data de ativação para eventos agendados.");
       setLoading(false);
@@ -110,6 +121,7 @@ export default function NovoEventoPage() {
       scheduled_at: status === "scheduled" ? new Date(scheduledAt).toISOString() : null,
       price_per_photo_cents: priceCents,
       package_price_cents: packageCents,
+      video_price_cents: videoCents,
       is_shared: isShared,
       collaborator_commission_pct: isShared ? commissionPctNum : 0,
     });
@@ -310,6 +322,28 @@ export default function NovoEventoPage() {
             </div>
             <p className="text-xs text-muted mt-1.5">
               Se preenchido, o cliente tera a opcao de comprar todas as suas fotos reconhecidas por este valor.
+            </p>
+          </div>
+
+          {/* Video price */}
+          <div>
+            <label className="text-xs text-muted mb-1.5 block">
+              <DollarSign className="w-3.5 h-3.5 inline mr-1" />
+              Preço por vídeo (R$)
+            </label>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted">R$</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={videoPriceInput}
+                onChange={(e) => setVideoPriceInput(e.target.value)}
+                placeholder="Ex: 25,00"
+                className="w-32 bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-none transition-colors"
+              />
+            </div>
+            <p className="text-xs text-muted mt-1.5">
+              Preço único para todos os vídeos do evento. Deixe vazio se não for enviar vídeos.
             </p>
           </div>
         </div>

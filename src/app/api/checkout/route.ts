@@ -12,16 +12,18 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
-  const { items, packages, coupon_code } = body as {
+  const { items, packages, video_items, coupon_code } = body as {
     items?: { photo_id: string; event_id: string; photographer_id: string }[];
     packages?: { event_id: string; photo_ids: string[]; photographer_id: string }[];
+    video_items?: { video_id: string; event_id: string; photographer_id: string }[];
     coupon_code?: string;
   };
 
   const hasItems = items && items.length > 0;
   const hasPackages = packages && packages.length > 0;
+  const hasVideoItems = video_items && video_items.length > 0;
 
-  if (!hasItems && !hasPackages) {
+  if (!hasItems && !hasPackages && !hasVideoItems) {
     return NextResponse.json({ error: "Carrinho vazio" }, { status: 400 });
   }
 
@@ -37,20 +39,38 @@ export async function POST(req: NextRequest) {
     .in("id", allPhotoIds)
     .eq("status", "ready");
 
-  if (photosError || !photos?.length) {
+  if (photosError || (!photos?.length && !hasVideoItems)) {
     return NextResponse.json({ error: "Fotos nao encontradas" }, { status: 400 });
+  }
+
+  // Fetch videos if any
+  let videoRecords: { id: string; price_cents: number; event_id: string; photographer_id: string }[] = [];
+  if (hasVideoItems) {
+    const videoIds = video_items!.map((v) => v.video_id);
+    const { data: vids, error: vidsError } = await supabase
+      .from("videos")
+      .select("id, price_cents, event_id, photographer_id")
+      .in("id", videoIds)
+      .eq("status", "ready");
+
+    if (vidsError || !vids?.length) {
+      return NextResponse.json({ error: "Videos nao encontrados" }, { status: 400 });
+    }
+    videoRecords = vids;
   }
 
   // Calculate totals
   // Individual photos: sum of their prices
-  const individualPhotos = photos.filter((p) => individualPhotoIds.includes(p.id));
+  const individualPhotos = (photos || []).filter((p) => individualPhotoIds.includes(p.id));
   let totalCents = individualPhotos.reduce((sum, p) => sum + p.price_cents, 0);
 
   // Packages: use event's package_price_cents
   const mpItems: { id: string; title: string; description: string; quantity: number; unit_price: number; currency_id: string; category_id: string }[] = [];
 
   // Get event data for item descriptions and shared event logic
-  const eventIds = [...new Set(photos.map((p) => p.event_id))];
+  const photoEventIds = (photos || []).map((p) => p.event_id);
+  const videoEventIds = videoRecords.map((v) => v.event_id);
+  const eventIds = [...new Set([...photoEventIds, ...videoEventIds])];
   const { data: eventTitles } = await supabase
     .from("events")
     .select("id, title, is_shared, collaborator_commission_pct, photographer_id")
@@ -69,6 +89,21 @@ export async function POST(req: NextRequest) {
       description: `Foto digital sem marca d'agua do evento "${eventTitle}". Entrega imediata via download apos confirmacao do pagamento.`,
       quantity: 1,
       unit_price: photo.price_cents / 100,
+      currency_id: "BRL",
+      category_id: "services",
+    });
+  }
+
+  // Video items
+  for (const vid of videoRecords) {
+    totalCents += vid.price_cents;
+    const eventTitle = eventMap.get(vid.event_id) || "Evento";
+    mpItems.push({
+      id: vid.id,
+      title: "Video profissional - fotonatrip",
+      description: `Video digital sem marca d'agua do evento "${eventTitle}". Entrega imediata via download apos confirmacao do pagamento.`,
+      quantity: 1,
+      unit_price: vid.price_cents / 100,
       currency_id: "BRL",
       category_id: "services",
     });
@@ -154,7 +189,10 @@ export async function POST(req: NextRequest) {
 
   // Check if all photos are from a single photographer with MP connected
   // Shared events ALWAYS go through platform (for payout tracking)
-  const photographerIds = [...new Set(photos.map((p) => p.photographer_id))];
+  const photographerIds = [...new Set([
+    ...(photos || []).map((p) => p.photographer_id),
+    ...videoRecords.map((v) => v.photographer_id),
+  ])];
   let useMarketplace = false;
   let photographerAccessToken: string | null = null;
 
@@ -199,7 +237,7 @@ export async function POST(req: NextRequest) {
   // Track package distribution to fix rounding on last item
   const pkgDistributed = new Map<string, { total: number; distributed: number; count: number; current: number }>();
 
-  const orderItems = photos.map((photo) => {
+  const orderItems = (photos || []).map((photo) => {
     const pkg = packages?.find((p) => p.photo_ids.includes(photo.id));
     let priceCents = photo.price_cents;
     if (pkg) {
@@ -229,6 +267,15 @@ export async function POST(req: NextRequest) {
     };
   });
 
+  // Video order items
+  const videoOrderItems = videoRecords.map((vid) => ({
+    order_id: order.id,
+    photo_id: null as string | null,
+    video_id: vid.id,
+    photographer_id: vid.photographer_id,
+    price_cents: vid.price_cents,
+  }));
+
   // Distribute coupon discount proportionally across items
   if (discountCents > 0 && totalCents > 0) {
     const ratio = finalTotalCents / totalCents;
@@ -246,7 +293,7 @@ export async function POST(req: NextRequest) {
 
   const { error: itemsError } = await supabase
     .from("order_items")
-    .insert(orderItems);
+    .insert([...orderItems, ...videoOrderItems]);
 
   if (itemsError) {
     console.error("Order items error:", itemsError);
@@ -256,7 +303,7 @@ export async function POST(req: NextRequest) {
   // Fetch inserted order_items with IDs for payout creation
   const { data: insertedItems } = await supabase
     .from("order_items")
-    .select("id, photo_id, photographer_id, price_cents")
+    .select("id, photo_id, video_id, photographer_id, price_cents")
     .eq("order_id", order.id);
 
   // Create payouts whenever money goes to the platform (not marketplace split)
@@ -272,10 +319,12 @@ export async function POST(req: NextRequest) {
     }[] = [];
 
     for (const item of insertedItems) {
-      const photo = photos.find((p) => p.id === item.photo_id);
-      if (!photo) continue;
+      const photo = item.photo_id ? (photos || []).find((p) => p.id === item.photo_id) : null;
+      const video = item.video_id ? videoRecords.find((v) => v.id === item.video_id) : null;
+      const media = photo || video;
+      if (!media) continue;
 
-      const eventData = eventsFullMap.get(photo.event_id);
+      const eventData = eventsFullMap.get(media.event_id);
       if (!eventData) continue;
 
       const itemPrice = item.price_cents;
@@ -283,18 +332,18 @@ export async function POST(req: NextRequest) {
       const afterPlatform = itemPrice - platformFee;
 
       if (eventData.is_shared) {
-        if (photo.photographer_id === eventData.photographer_id) {
-          // Host's own photo in shared event: host gets 93%
+        if (media.photographer_id === eventData.photographer_id) {
+          // Host's own photo/video in shared event: host gets 93%
           payoutRows.push({
             type: "host_own_photos",
             photographer_id: eventData.photographer_id,
             order_item_id: item.id,
-            event_id: photo.event_id,
+            event_id: media.event_id,
             amount_cents: afterPlatform,
             commission_pct: null,
           });
         } else {
-          // Collaborator's photo: host gets commission%, collaborator gets rest
+          // Collaborator's photo/video: host gets commission%, collaborator gets rest
           const commissionPct = eventData.collaborator_commission_pct;
           const hostCommission = Math.round(itemPrice * commissionPct / 100);
           const collaboratorAmount = afterPlatform - hostCommission;
@@ -303,16 +352,16 @@ export async function POST(req: NextRequest) {
             type: "host_commission",
             photographer_id: eventData.photographer_id,
             order_item_id: item.id,
-            event_id: photo.event_id,
+            event_id: media.event_id,
             amount_cents: hostCommission,
             commission_pct: commissionPct,
           });
 
           payoutRows.push({
             type: "collaborator_payout",
-            photographer_id: photo.photographer_id,
+            photographer_id: media.photographer_id,
             order_item_id: item.id,
-            event_id: photo.event_id,
+            event_id: media.event_id,
             amount_cents: collaboratorAmount,
             commission_pct: commissionPct,
           });
@@ -321,9 +370,9 @@ export async function POST(req: NextRequest) {
         // Non-shared event in mixed order: host gets 93% via payout
         payoutRows.push({
           type: "host_own_photos",
-          photographer_id: photo.photographer_id,
+          photographer_id: media.photographer_id,
           order_item_id: item.id,
-          event_id: photo.event_id,
+          event_id: media.event_id,
           amount_cents: afterPlatform,
           commission_pct: null,
         });

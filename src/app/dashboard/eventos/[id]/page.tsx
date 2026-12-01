@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { processPhoto } from "@/lib/face-recognition";
 import { getPhotoUrl, deletePhotoFiles } from "@/lib/photos";
+import { uploadVideo, validateVideoFile, formatDuration } from "@/lib/video";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -33,6 +34,7 @@ import {
   UserMinus,
   RefreshCw,
   Info,
+  Film,
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 
@@ -66,6 +68,8 @@ interface Event {
   cover_url: string | null;
   price_per_photo_cents: number;
   package_price_cents: number | null;
+  video_price_cents: number | null;
+  video_count: number;
   is_shared: boolean;
   invite_code: string | null;
   collaborator_commission_pct: number;
@@ -78,6 +82,18 @@ interface Photo {
   watermark_path: string | null;
   storage_path: string;
   original_filename: string | null;
+  status: string;
+  created_at: string;
+  photographer_id: string;
+}
+
+interface VideoItem {
+  id: string;
+  thumbnail_path: string | null;
+  watermark_path: string | null;
+  storage_path: string;
+  original_filename: string | null;
+  duration_ms: number | null;
   status: string;
   created_at: string;
   photographer_id: string;
@@ -99,6 +115,7 @@ export default function EventoDetailPage() {
   const [deletingPhoto, setDeletingPhoto] = useState(false);
   const [priceInput, setPriceInput] = useState("");
   const [packagePriceInput, setPackagePriceInput] = useState("");
+  const [videoPriceInput, setVideoPriceInput] = useState("");
   const [savingPrice, setSavingPrice] = useState(false);
   const [priceSaved, setPriceSaved] = useState(true);
   const [scheduledAt, setScheduledAt] = useState("");
@@ -126,6 +143,13 @@ export default function EventoDetailPage() {
   const [page, setPage] = useState(0);
   const [photographerCounts, setPhotographerCounts] = useState<Map<string, number>>(new Map());
   const [loadingPhotos, setLoadingPhotos] = useState(false);
+  const [videos, setVideos] = useState<VideoItem[]>([]);
+  const [videoPage, setVideoPage] = useState(0);
+  const [totalVideos, setTotalVideos] = useState(0);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoUploadProgress, setVideoUploadProgress] = useState(0);
+  const [videoUploadFile, setVideoUploadFile] = useState("");
+  const [activeTab, setActiveTab] = useState<"photos" | "videos">("photos");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const supabase = createClient();
   const router = useRouter();
@@ -150,6 +174,9 @@ export default function EventoDetailPage() {
       setPriceInput((eventData.price_per_photo_cents / 100).toFixed(2).replace(".", ","));
       if (eventData.package_price_cents) {
         setPackagePriceInput((eventData.package_price_cents / 100).toFixed(2).replace(".", ","));
+      }
+      if (eventData.video_price_cents) {
+        setVideoPriceInput((eventData.video_price_cents / 100).toFixed(2).replace(".", ","));
       }
       setCommissionInput(String(eventData.collaborator_commission_pct || 0));
 
@@ -293,6 +320,93 @@ export default function EventoDetailPage() {
       .order("created_at", { ascending: false })
       .range(0, PHOTOS_PER_PAGE - 1);
     setPhotos(data || []);
+  }
+
+  const VIDEOS_PER_PAGE = 20;
+
+  async function loadVideos() {
+    const { data, count } = await supabase
+      .from("videos")
+      .select("id, storage_path, watermark_path, thumbnail_path, original_filename, duration_ms, status, created_at, photographer_id", { count: "exact" })
+      .eq("event_id", id)
+      .order("created_at", { ascending: false })
+      .range(videoPage * VIDEOS_PER_PAGE, (videoPage + 1) * VIDEOS_PER_PAGE - 1);
+
+    setVideos(data || []);
+    setTotalVideos(count || 0);
+  }
+
+  async function handleVideoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const file = files[0];
+    e.target.value = "";
+
+    const validationError = validateVideoFile(file);
+    if (validationError) {
+      alert(validationError);
+      return;
+    }
+
+    setUploadingVideo(true);
+    setVideoUploadProgress(0);
+    setVideoUploadFile(file.name);
+
+    try {
+      const result = await uploadVideo(
+        file,
+        currentUserId!,
+        id as string,
+        undefined,
+        (pct) => setVideoUploadProgress(pct)
+      );
+
+      if (!result) return;
+
+      await supabase.from("videos").insert({
+        event_id: id,
+        photographer_id: currentUserId,
+        storage_path: result.original_path,
+        thumbnail_path: result.thumbnail_path,
+        original_filename: file.name,
+        file_size: result.file_size,
+        duration_ms: result.duration_ms,
+        status: "processing",
+      });
+
+      await loadVideos();
+    } catch (err: any) {
+      alert(err.message || "Erro ao enviar video");
+    } finally {
+      setUploadingVideo(false);
+      setVideoUploadProgress(0);
+      setVideoUploadFile("");
+    }
+  }
+
+  async function handleDeleteVideo(video: VideoItem) {
+    if (!confirm("Tem certeza que deseja excluir este video?")) return;
+
+    const { data: soldItems } = await supabase
+      .from("order_items")
+      .select("id, orders!inner(status)")
+      .eq("video_id", video.id)
+      .eq("orders.status", "paid")
+      .limit(1);
+
+    if (soldItems && soldItems.length > 0) {
+      alert("Este video ja foi vendido e nao pode ser excluido.");
+      return;
+    }
+
+    const paths = [video.storage_path];
+    if (video.watermark_path) paths.push(video.watermark_path);
+    if (video.thumbnail_path) paths.push(video.thumbnail_path);
+    await deletePhotoFiles(paths);
+
+    await supabase.from("videos").delete().eq("id", video.id);
+    await loadVideos();
   }
 
   async function saveTitle() {
@@ -1208,11 +1322,16 @@ export default function EventoDetailPage() {
                   ? Math.round(parseFloat(packagePriceInput.replace(",", ".")) * 100)
                   : null;
 
+                const videoCents = videoPriceInput
+                  ? Math.round(parseFloat(videoPriceInput.replace(",", ".")) * 100)
+                  : null;
+
                 await supabase.from("events").update({
                   price_per_photo_cents: cents,
                   package_price_cents: packageCents,
+                  video_price_cents: videoCents,
                 }).eq("id", event.id);
-                setEvent({ ...event, price_per_photo_cents: cents, package_price_cents: packageCents });
+                setEvent({ ...event, price_per_photo_cents: cents, package_price_cents: packageCents, video_price_cents: videoCents });
                 setSavingPrice(false);
                 setPriceSaved(true);
               }}
@@ -1241,6 +1360,24 @@ export default function EventoDetailPage() {
               type="text"
               value={packagePriceInput}
               onChange={(e) => { setPackagePriceInput(e.target.value); setPriceSaved(false); }}
+              placeholder="Opcional"
+              className="w-24 bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-none transition-colors"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2 text-sm text-muted">
+            <DollarSign className="w-3.5 h-3.5" />
+            Preço por vídeo
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted">R$</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={videoPriceInput}
+              onChange={(e) => { setVideoPriceInput(e.target.value); setPriceSaved(false); }}
               placeholder="Opcional"
               className="w-24 bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:border-primary focus:outline-none transition-colors"
             />
@@ -1520,6 +1657,39 @@ export default function EventoDetailPage() {
         </Link>
       </div>
 
+      {/* Tab switcher: Fotos / Videos */}
+      <div className="flex items-center gap-2 mb-6">
+        <button
+          onClick={() => setActiveTab("photos")}
+          className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
+            activeTab === "photos"
+              ? "bg-primary text-white"
+              : "glass hover:bg-white/10 text-muted"
+          }`}
+        >
+          <ImageIcon className="w-4 h-4" />
+          Fotos
+          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "photos" ? "bg-white/20" : "bg-white/5"}`}>
+            {event.photo_count}
+          </span>
+        </button>
+        <button
+          onClick={() => { setActiveTab("videos"); loadVideos(); }}
+          className={`flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors ${
+            activeTab === "videos"
+              ? "bg-primary text-white"
+              : "glass hover:bg-white/10 text-muted"
+          }`}
+        >
+          <Film className="w-4 h-4" />
+          Vídeos
+          <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeTab === "videos" ? "bg-white/20" : "bg-white/5"}`}>
+            {event.video_count || 0}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === "photos" && (<>
       {/* Upload progress bar */}
       {uploading && (
         <div className="glass rounded-2xl p-5 mb-6">
@@ -1701,6 +1871,136 @@ export default function EventoDetailPage() {
           </div>
         );
       })()}
+      </>)}
+
+      {activeTab === "videos" && (
+        <div>
+          {/* Upload button */}
+          <div className="flex items-center gap-3 mb-6">
+            <label className="flex items-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-3 rounded-xl font-medium transition-colors cursor-pointer text-sm">
+              {uploadingVideo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Film className="w-4 h-4" />}
+              {uploadingVideo ? "Enviando..." : "Enviar vídeo"}
+              <input
+                type="file"
+                accept="video/mp4,video/quicktime,.mp4,.mov"
+                className="hidden"
+                onChange={handleVideoSelect}
+                disabled={uploadingVideo}
+              />
+            </label>
+            {!event.video_price_cents && (
+              <p className="text-xs text-yellow-400 flex items-center gap-1">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Defina o preço dos vídeos nas configurações do evento.
+              </p>
+            )}
+          </div>
+
+          {/* Upload progress */}
+          {uploadingVideo && (
+            <div className="glass rounded-2xl p-5 mb-6">
+              <div className="flex justify-between text-sm mb-2">
+                <span className="text-muted truncate max-w-[70%]">{videoUploadFile}</span>
+                <span className="text-primary font-medium">{videoUploadProgress}%</span>
+              </div>
+              <div className="w-full h-3 bg-white/5 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary rounded-full transition-all duration-300"
+                  style={{ width: `${videoUploadProgress}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted mt-2">
+                Após o envio, a watermark será processada em background. O vídeo ficará disponível em alguns minutos.
+              </p>
+            </div>
+          )}
+
+          {/* Video grid */}
+          {videos.length === 0 && !uploadingVideo ? (
+            <div className="glass rounded-2xl p-10 text-center">
+              <Film className="w-12 h-12 text-muted/30 mx-auto mb-4" />
+              <p className="text-muted text-sm">Nenhum vídeo enviado ainda.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {videos.map((video) => {
+                const thumbUrl = video.thumbnail_path ? getPhotoUrl(video.thumbnail_path) : "";
+
+                return (
+                  <div key={video.id} className="group glass rounded-2xl overflow-hidden">
+                    <div className="aspect-video overflow-hidden relative bg-surface-light">
+                      {thumbUrl && (
+                        <img
+                          src={thumbUrl}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      )}
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center">
+                          <Film className="w-5 h-5 text-white" />
+                        </div>
+                      </div>
+                      {video.duration_ms && (
+                        <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">
+                          {formatDuration(video.duration_ms)}
+                        </span>
+                      )}
+                      {video.status === "processing" && (
+                        <span className="absolute top-2 left-2 bg-yellow-500/80 text-white text-[10px] px-2 py-0.5 rounded flex items-center gap-1">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          Processando...
+                        </span>
+                      )}
+                      {video.status === "failed" && (
+                        <span className="absolute top-2 left-2 bg-red-500/80 text-white text-[10px] px-2 py-0.5 rounded">
+                          Falhou
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-3 flex items-center justify-between">
+                      <span className="text-xs text-muted truncate max-w-[60%]">
+                        {video.original_filename || "Video"}
+                      </span>
+                      <button
+                        onClick={() => handleDeleteVideo(video)}
+                        className="text-red-400 hover:text-red-300 transition-colors p-1"
+                        title="Excluir video"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Video pagination */}
+          {totalVideos > VIDEOS_PER_PAGE && (
+            <div className="flex justify-center items-center gap-4 mt-8">
+              <button
+                onClick={() => setVideoPage(Math.max(0, videoPage - 1))}
+                disabled={videoPage === 0}
+                className="glass px-4 py-2 rounded-xl text-sm disabled:opacity-30"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-sm text-muted">
+                {videoPage + 1} / {Math.ceil(totalVideos / VIDEOS_PER_PAGE)}
+              </span>
+              <button
+                onClick={() => setVideoPage(videoPage + 1)}
+                disabled={(videoPage + 1) * VIDEOS_PER_PAGE >= totalVideos}
+                className="glass px-4 py-2 rounded-xl text-sm disabled:opacity-30"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Photo preview lightbox */}
       {previewPhoto && (

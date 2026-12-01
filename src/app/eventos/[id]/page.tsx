@@ -19,9 +19,12 @@ import {
   Check,
   User,
   ZoomIn,
+  Film,
+  Play,
 } from "lucide-react";
 import { useCart, formatPrice } from "@/lib/cart";
 import { getPhotoUrl } from "@/lib/photos";
+import { formatDuration } from "@/lib/video";
 
 interface Event {
   id: string;
@@ -42,6 +45,16 @@ interface Photo {
   watermark_path: string | null;
   price_cents: number;
   status: string;
+  photographer_id?: string;
+}
+
+interface Video {
+  id: string;
+  watermark_path: string | null;
+  thumbnail_path: string | null;
+  price_cents: number;
+  status: string;
+  duration_ms: number | null;
   photographer_id?: string;
 }
 
@@ -71,6 +84,9 @@ export default function EventoPublicPage() {
   const pendingNavRef = useRef<"first" | "last" | null>(null);
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
+  const [videos, setVideos] = useState<Video[]>([]);
+  const [totalVideos, setTotalVideos] = useState(0);
+  const [playingVideo, setPlayingVideo] = useState<Video | null>(null);
 
   useEffect(() => {
     loadEvent();
@@ -85,6 +101,10 @@ export default function EventoPublicPage() {
     if (event && searchParams.get("tab") === "sem-rosto") {
       loadUnidentifiedPhotos();
     }
+  }, [event]);
+
+  useEffect(() => {
+    if (event) loadVideos();
   }, [event]);
 
   async function loadEvent() {
@@ -162,6 +182,18 @@ export default function EventoPublicPage() {
       setSelectedPhoto(pendingNavRef.current === "first" ? data[0] : data[data.length - 1]);
       pendingNavRef.current = null;
     }
+  }
+
+  async function loadVideos() {
+    const { data, count } = await supabase
+      .from("videos")
+      .select("id, watermark_path, thumbnail_path, price_cents, status, duration_ms, photographer_id", { count: "exact" })
+      .eq("event_id", id)
+      .eq("status", "ready")
+      .order("created_at", { ascending: false });
+
+    setVideos(data || []);
+    setTotalVideos(count || 0);
   }
 
   async function loadUnidentifiedPhotos() {
@@ -358,6 +390,12 @@ export default function EventoPublicPage() {
                     <ImageIcon className="w-4 h-4" />
                     {totalPhotos} fotos
                   </span>
+                  {totalVideos > 0 && (
+                    <span className="flex items-center gap-1.5">
+                      <Film className="w-4 h-4" />
+                      {totalVideos} {totalVideos === 1 ? "vídeo" : "vídeos"}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -624,6 +662,94 @@ export default function EventoPublicPage() {
               )}
             </>
           )}
+          {/* Videos section */}
+          {totalVideos > 0 && (
+            <div className="mt-16">
+              <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
+                <Film className="w-5 h-5 text-primary" />
+                Vídeos
+                <span className="text-sm font-normal text-muted">({totalVideos})</span>
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {videos.map((video) => {
+                  const thumbUrl = video.thumbnail_path ? getPhotoUrl(video.thumbnail_path) : "";
+                  const inCart = isInCart(video.id);
+
+                  return (
+                    <div
+                      key={video.id}
+                      className="group glass rounded-2xl overflow-hidden hover:-translate-y-1 transition-all"
+                    >
+                      <div
+                        className="aspect-video overflow-hidden relative cursor-pointer"
+                        onClick={() => setPlayingVideo(video)}
+                      >
+                        {thumbUrl && (
+                          <img
+                            src={thumbUrl}
+                            alt=""
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            loading="lazy"
+                          />
+                        )}
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/40 transition-colors">
+                          <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <Play className="w-6 h-6 text-white ml-0.5" />
+                          </div>
+                        </div>
+                        {video.duration_ms && (
+                          <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">
+                            {formatDuration(video.duration_ms)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-3">
+                        {photographerNames.size > 1 && video.photographer_id && (
+                          <p className="text-[10px] text-muted mb-1 truncate">
+                            Vídeo por {photographerNames.get(video.photographer_id) || "Fotógrafo"}
+                          </p>
+                        )}
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold">
+                            {formatPrice(video.price_cents)}
+                          </span>
+                          {inCart ? (
+                            <span className="flex items-center gap-1 text-[11px] text-primary bg-primary/10 px-2.5 py-1 rounded-full">
+                              <Check className="w-3 h-3" />
+                              No carrinho
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                const photogId = video.photographer_id || event!.photographer_id;
+                                const photogName = (video.photographer_id && photographerNames.get(video.photographer_id))
+                                  || photographer?.business_name || photographer?.full_name || "";
+                                addItem({
+                                  photo_id: video.id,
+                                  event_id: event!.id,
+                                  event_title: event!.title,
+                                  photographer_name: photogName,
+                                  photographer_id: photogId,
+                                  price_cents: video.price_cents,
+                                  watermark_url: thumbUrl,
+                                  is_video: true,
+                                });
+                              }}
+                              className="flex items-center gap-1 text-[11px] text-foreground bg-white/10 hover:bg-primary hover:text-white px-2.5 py-1 rounded-full transition-colors"
+                            >
+                              <ShoppingCart className="w-3 h-3" />
+                              Adicionar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
         </div>
       </div>
 
@@ -762,6 +888,66 @@ export default function EventoPublicPage() {
           </div>
         );
       })()}
+
+      {/* Video player modal */}
+      {playingVideo && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
+          onClick={() => setPlayingVideo(null)}
+        >
+          <button
+            onClick={() => setPlayingVideo(null)}
+            className="absolute top-4 right-4 z-10 text-white/60 hover:text-white transition-colors"
+          >
+            <X className="w-8 h-8" />
+          </button>
+          <div
+            className="w-full max-w-4xl mx-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <video
+              src={playingVideo.watermark_path ? getPhotoUrl(playingVideo.watermark_path) : ""}
+              poster={playingVideo.thumbnail_path ? getPhotoUrl(playingVideo.thumbnail_path) : ""}
+              controls
+              autoPlay
+              className="w-full max-h-[80vh] rounded-xl"
+            />
+            <div className="flex items-center justify-between mt-4">
+              <span className="text-white font-semibold text-lg">
+                {formatPrice(playingVideo.price_cents)}
+              </span>
+              {!isInCart(playingVideo.id) ? (
+                <button
+                  onClick={() => {
+                    const photogId = playingVideo.photographer_id || event!.photographer_id;
+                    const photogName = (playingVideo.photographer_id && photographerNames.get(playingVideo.photographer_id))
+                      || photographer?.business_name || photographer?.full_name || "";
+                    addItem({
+                      photo_id: playingVideo.id,
+                      event_id: event!.id,
+                      event_title: event!.title,
+                      photographer_name: photogName,
+                      photographer_id: photogId,
+                      price_cents: playingVideo.price_cents,
+                      watermark_url: playingVideo.thumbnail_path ? getPhotoUrl(playingVideo.thumbnail_path) : "",
+                      is_video: true,
+                    });
+                  }}
+                  className="flex items-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  Adicionar ao carrinho
+                </button>
+              ) : (
+                <span className="flex items-center gap-2 text-sm text-primary bg-primary/10 px-4 py-2 rounded-xl">
+                  <Check className="w-4 h-4" />
+                  No carrinho
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

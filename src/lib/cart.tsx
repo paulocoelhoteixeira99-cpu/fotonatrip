@@ -29,6 +29,7 @@ export interface CartItem {
   is_package?: boolean;
   package_photo_ids?: string[];
   package_photo_count?: number;
+  is_video?: boolean;
 }
 
 interface CartContextType {
