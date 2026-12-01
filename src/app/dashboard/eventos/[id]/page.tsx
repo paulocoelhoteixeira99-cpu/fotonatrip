@@ -294,6 +294,19 @@ export default function EventoDetailPage() {
     return () => clearInterval(interval);
   }, [videos]);
 
+  // Auto-scroll to upload progress when it appears
+  useEffect(() => {
+    if (uploading) {
+      uploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [uploading]);
+
+  useEffect(() => {
+    if (uploadingVideo) {
+      videoUploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [uploadingVideo]);
+
   async function fetchPhotosPage(pageNum: number, filter: string) {
     setLoadingPhotos(true);
     const from = pageNum * PHOTOS_PER_PAGE;
@@ -380,7 +393,6 @@ export default function EventoDetailPage() {
     setUploadingVideo(true);
     setVideoUploadProgress(0);
     setVideoUploadFile(file.name);
-    setTimeout(() => videoUploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
 
     try {
       const result = await uploadVideo(
@@ -591,7 +603,6 @@ export default function EventoDetailPage() {
 
     setUploading(true);
     setUploadProgress({ done: 0, total: fileList.length });
-    setTimeout(() => uploadProgressRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
 
     const abort = new AbortController();
     abortRef.current = abort;
@@ -1918,10 +1929,9 @@ export default function EventoDetailPage() {
       })()}
       </>)}
 
-      {activeTab === "videos" && (<>
-      {/* Video upload progress */}
+      {/* Video upload progress (visible in any tab) */}
       {uploadingVideo && (
-        <div ref={videoUploadProgressRef} className="glass rounded-2xl p-5 mb-6 mt-6">
+        <div ref={videoUploadProgressRef} className="glass rounded-2xl p-5 mb-6">
           <div className="flex justify-between text-sm mb-2">
             <span className="flex items-center gap-2 text-muted">
               <Film className="w-4 h-4 text-primary" />
@@ -1941,6 +1951,7 @@ export default function EventoDetailPage() {
         </div>
       )}
 
+      {activeTab === "videos" && (<>
       {!event.video_price_cents && (
         <p className="text-xs text-yellow-400 flex items-center gap-1 mt-4 mb-2">
           <AlertTriangle className="w-3.5 h-3.5" />
