@@ -149,6 +149,8 @@ export default function EventoDetailPage() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [videoUploadProgress, setVideoUploadProgress] = useState(0);
   const [videoUploadFile, setVideoUploadFile] = useState("");
+  const [videoUploadDone, setVideoUploadDone] = useState(0);
+  const [videoUploadTotal, setVideoUploadTotal] = useState(0);
   const [activeTab, setActiveTab] = useState<"photos" | "videos">("photos");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const uploadProgressRef = useRef<HTMLDivElement | null>(null);
@@ -388,49 +390,69 @@ export default function EventoDetailPage() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const file = files[0];
+    const fileList = Array.from(files);
     e.target.value = "";
 
-    const validationError = validateVideoFile(file);
-    if (validationError) {
-      alert(validationError);
-      return;
+    // Validate all files first
+    const errors: string[] = [];
+    const validFiles: File[] = [];
+    for (const file of fileList) {
+      const err = validateVideoFile(file);
+      if (err) {
+        errors.push(`${file.name}: ${err}`);
+      } else {
+        validFiles.push(file);
+      }
     }
+    if (errors.length > 0) {
+      alert(errors.join("\n"));
+    }
+    if (validFiles.length === 0) return;
 
     setUploadingVideo(true);
-    setVideoUploadProgress(0);
-    setVideoUploadFile(file.name);
+    setVideoUploadDone(0);
+    setVideoUploadTotal(validFiles.length);
 
-    try {
-      const result = await uploadVideo(
-        file,
-        currentUserId!,
-        id as string,
-        undefined,
-        (pct) => setVideoUploadProgress(pct)
-      );
-
-      if (!result) return;
-
-      await supabase.from("videos").insert({
-        event_id: id,
-        photographer_id: currentUserId,
-        storage_path: result.original_path,
-        thumbnail_path: result.thumbnail_path,
-        original_filename: file.name,
-        file_size: result.file_size,
-        duration_ms: result.duration_ms,
-        status: "processing",
-      });
-
-      await loadVideos();
-    } catch (err: any) {
-      alert(err.message || "Erro ao enviar video");
-    } finally {
-      setUploadingVideo(false);
+    // Upload sequentially (one at a time)
+    for (let i = 0; i < validFiles.length; i++) {
+      const file = validFiles[i];
+      setVideoUploadFile(file.name);
       setVideoUploadProgress(0);
-      setVideoUploadFile("");
+      setVideoUploadDone(i);
+
+      try {
+        const result = await uploadVideo(
+          file,
+          currentUserId!,
+          id as string,
+          undefined,
+          (pct) => setVideoUploadProgress(pct)
+        );
+
+        if (!result) continue;
+
+        await supabase.from("videos").insert({
+          event_id: id,
+          photographer_id: currentUserId,
+          storage_path: result.original_path,
+          thumbnail_path: result.thumbnail_path,
+          original_filename: file.name,
+          file_size: result.file_size,
+          duration_ms: result.duration_ms,
+          status: "processing",
+        });
+
+        await loadVideos();
+      } catch (err: any) {
+        alert(`${file.name}: ${err.message || "Erro ao enviar vídeo"}`);
+      }
     }
+
+    setUploadingVideo(false);
+    setVideoUploadProgress(0);
+    setVideoUploadFile("");
+    setVideoUploadDone(0);
+    setVideoUploadTotal(0);
   }
 
   async function handleDeleteVideo(video: VideoItem) {
@@ -1055,10 +1077,11 @@ export default function EventoDetailPage() {
             ) : (
               <Film className="w-4 h-4" />
             )}
-            {uploadingVideo ? "Enviando..." : "Enviar vídeo"}
+            {uploadingVideo ? "Enviando..." : "Enviar vídeos"}
             <input
               type="file"
               accept="video/mp4,video/quicktime,.mp4,.mov"
+              multiple
               className="hidden"
               onChange={handleVideoSelect}
               disabled={uploadingVideo}
@@ -1943,12 +1966,14 @@ export default function EventoDetailPage() {
       {/* Video upload progress (visible in any tab) */}
       {uploadingVideo && (
         <div ref={videoUploadProgressRef} className="glass rounded-2xl p-5 mb-6">
-          <div className="flex justify-between text-sm mb-2">
-            <span className="flex items-center gap-2 text-muted">
-              <Film className="w-4 h-4 text-primary" />
-              <span className="truncate max-w-[60%]">{videoUploadFile}</span>
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm font-medium flex items-center gap-2">
+              <Film className="w-4 h-4 text-primary animate-pulse" />
+              {videoUploadTotal > 1
+                ? `Enviando ${videoUploadDone + 1} de ${videoUploadTotal}...`
+                : "Enviando vídeo..."}
             </span>
-            <span className="text-primary font-medium">{videoUploadProgress}%</span>
+            <span className="text-sm text-primary font-semibold">{videoUploadProgress}%</span>
           </div>
           <div className="w-full h-3 bg-white/5 rounded-full overflow-hidden">
             <div
@@ -1956,9 +1981,10 @@ export default function EventoDetailPage() {
               style={{ width: `${videoUploadProgress}%` }}
             />
           </div>
-          <p className="text-xs text-muted mt-2">
-            Após o envio, a watermark será processada em background. O vídeo ficará disponível em alguns minutos.
-          </p>
+          <div className="flex items-center justify-between mt-2">
+            <p className="text-xs text-muted truncate max-w-[70%]">{videoUploadFile}</p>
+            <p className="text-xs text-muted">Watermark processada em background</p>
+          </div>
         </div>
       )}
 
