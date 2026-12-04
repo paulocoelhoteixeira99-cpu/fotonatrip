@@ -1518,14 +1518,14 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-muted border-b border-border">
-                  <th className="pb-3 font-medium">Codigo</th>
-                  <th className="pb-3 font-medium">Desconto</th>
-                  <th className="pb-3 font-medium text-right">Pedido min.</th>
-                  <th className="pb-3 font-medium text-right">Usos</th>
-                  <th className="pb-3 font-medium text-right">Max fotos</th>
-                  <th className="pb-3 font-medium">Validade</th>
-                  <th className="pb-3 font-medium text-center">Status</th>
-                  <th className="pb-3 font-medium text-right">Acoes</th>
+                  <th className="pb-3 pr-4 font-medium">Código</th>
+                  <th className="pb-3 pr-4 font-medium">Desconto</th>
+                  <th className="pb-3 pr-4 font-medium text-right whitespace-nowrap">Pedido mín.</th>
+                  <th className="pb-3 pr-4 font-medium text-right">Usos</th>
+                  <th className="pb-3 pr-4 font-medium text-right whitespace-nowrap">Máx fotos</th>
+                  <th className="pb-3 pr-4 font-medium whitespace-nowrap">Validade</th>
+                  <th className="pb-3 pr-4 font-medium text-center">Status</th>
+                  <th className="pb-3 font-medium text-right">Ações</th>
                 </tr>
               </thead>
               <tbody>
@@ -1535,20 +1535,20 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
                     || (c.max_photos !== null && (c.used_photos || 0) >= c.max_photos);
                   return (
                     <tr key={c.id} className="border-b border-border/50 last:border-0">
-                      <td className="py-3 font-mono font-bold text-primary">{c.code}</td>
-                      <td className="py-3">
+                      <td className="py-3 pr-4 font-mono font-bold text-primary whitespace-nowrap">{c.code}</td>
+                      <td className="py-3 pr-4 whitespace-nowrap">
                         {c.discount_type === "percentage"
                           ? `${c.discount_value}%`
                           : formatPrice(c.discount_value)}
                       </td>
-                      <td className="py-3 text-right text-muted">
+                      <td className="py-3 pr-4 text-right text-muted whitespace-nowrap">
                         {c.min_order_cents ? formatPrice(c.min_order_cents) : "—"}
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-3 pr-4 text-right whitespace-nowrap">
                         <span className="text-white">{c.used_count}</span>
                         <span className="text-muted">/{c.max_uses ?? "∞"}</span>
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-3 pr-4 text-right whitespace-nowrap">
                         {c.max_photos ? (
                           <>
                             <span className="text-white">{c.used_photos || 0}</span>
@@ -1558,13 +1558,13 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
                           <span className="text-muted">—</span>
                         )}
                       </td>
-                      <td className="py-3 text-muted">
+                      <td className="py-3 pr-4 text-muted whitespace-nowrap">
                         {c.expires_at
                           ? new Date(c.expires_at).toLocaleDateString("pt-BR")
                           : "Sem validade"}
                         {isExpired && <span className="text-red-400 text-xs ml-1">(expirado)</span>}
                       </td>
-                      <td className="py-3 text-center">
+                      <td className="py-3 pr-4 text-center">
                         <span className={`text-xs px-2 py-1 rounded-full ${
                           !c.active ? "bg-white/10 text-muted" :
                           isExpired || isMaxed ? "bg-yellow-500/15 text-yellow-400" :
