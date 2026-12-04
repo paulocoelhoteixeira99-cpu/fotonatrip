@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
   try {
-    const { code, total_cents } = await req.json();
+    const { code, total_cents, photo_count } = await req.json();
 
     if (!code || !total_cents) {
       return NextResponse.json({ valid: false, message: "Dados incompletos" });
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
       .single();
 
     if (!coupon) {
-      return NextResponse.json({ valid: false, message: "Cupom nao encontrado" });
+      return NextResponse.json({ valid: false, message: "Cupom não encontrado" });
     }
 
     if (!coupon.active) {
@@ -36,20 +36,41 @@ export async function POST(req: Request) {
       return NextResponse.json({ valid: false, message: "Cupom esgotado" });
     }
 
+    // Check photo limit across purchases
+    const remainingPhotos = coupon.max_photos !== null
+      ? coupon.max_photos - (coupon.used_photos || 0)
+      : null;
+
+    if (remainingPhotos !== null && remainingPhotos <= 0) {
+      return NextResponse.json({ valid: false, message: "Cupom esgotado (limite de fotos atingido)" });
+    }
+
     if (coupon.min_order_cents && total_cents < coupon.min_order_cents) {
       const min = (coupon.min_order_cents / 100).toFixed(2).replace(".", ",");
       return NextResponse.json({
         valid: false,
-        message: `Valor minimo do pedido: R$ ${min}`,
+        message: `Valor mínimo do pedido: R$ ${min}`,
       });
     }
 
-    // Calculate discount
+    // Calculate how many photos the coupon covers in this order
+    const requestedPhotos = photo_count || 0;
+    const coveredPhotos = remainingPhotos !== null
+      ? Math.min(remainingPhotos, requestedPhotos)
+      : requestedPhotos;
+
+    // Calculate eligible total (proportional to covered photos)
+    let eligibleTotal = total_cents;
+    if (requestedPhotos > 0 && coveredPhotos < requestedPhotos) {
+      eligibleTotal = Math.round(total_cents * (coveredPhotos / requestedPhotos));
+    }
+
+    // Calculate discount on eligible portion
     let discount_cents: number;
     if (coupon.discount_type === "percentage") {
-      discount_cents = Math.round(total_cents * (coupon.discount_value / 100));
+      discount_cents = Math.round(eligibleTotal * (coupon.discount_value / 100));
     } else {
-      discount_cents = coupon.discount_value;
+      discount_cents = Math.min(coupon.discount_value, eligibleTotal);
     }
 
     // Discount cannot exceed total
@@ -67,6 +88,9 @@ export async function POST(req: Request) {
       discount_cents,
       discount_type: coupon.discount_type,
       discount_value: coupon.discount_value,
+      max_photos: coupon.max_photos || null,
+      covered_photos: coveredPhotos,
+      total_photos: requestedPhotos,
       label,
     });
   } catch {

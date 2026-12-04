@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     if (!admin) return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
 
     const body = await req.json();
-    const { code, discount_type, discount_value, min_order_cents, max_uses, expires_at } = body;
+    const { code, discount_type, discount_value, min_order_cents, max_uses, max_photos, expires_at } = body;
 
     if (!code || !discount_type || !discount_value) {
       return NextResponse.json({ error: "Campos obrigatorios: code, discount_type, discount_value" }, { status: 400 });
@@ -75,6 +75,7 @@ export async function POST(req: Request) {
         discount_value,
         min_order_cents: min_order_cents || null,
         max_uses: max_uses || null,
+        max_photos: max_photos || null,
         expires_at: expires_at || null,
       })
       .select()
@@ -113,6 +114,7 @@ export async function PATCH(req: Request) {
     if ("max_uses" in updates) allowed.max_uses = updates.max_uses || null;
     if ("expires_at" in updates) allowed.expires_at = updates.expires_at || null;
     if ("min_order_cents" in updates) allowed.min_order_cents = updates.min_order_cents || null;
+    if ("max_photos" in updates) allowed.max_photos = updates.max_photos || null;
 
     const supabase = getServiceClient();
     const { data, error } = await supabase

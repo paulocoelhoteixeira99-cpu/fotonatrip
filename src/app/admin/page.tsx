@@ -138,6 +138,8 @@ interface Coupon {
   discount_value: number;
   min_order_cents: number | null;
   max_uses: number | null;
+  max_photos: number | null;
+  used_photos: number;
   used_count: number;
   active: boolean;
   expires_at: string | null;
@@ -1315,6 +1317,7 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
   const [discountValue, setDiscountValue] = useState("");
   const [minOrder, setMinOrder] = useState("");
   const [maxUses, setMaxUses] = useState("");
+  const [maxPhotos, setMaxPhotos] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
 
   async function handleCreate() {
@@ -1333,6 +1336,7 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
           : parseInt(discountValue),
         min_order_cents: minOrder ? Math.round(parseFloat(minOrder) * 100) : null,
         max_uses: maxUses ? parseInt(maxUses) : null,
+        max_photos: maxPhotos ? parseInt(maxPhotos) : null,
         expires_at: expiresAt || null,
       }),
     });
@@ -1346,6 +1350,7 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
       setDiscountValue("");
       setMinOrder("");
       setMaxUses("");
+      setMaxPhotos("");
       setExpiresAt("");
       await onRefresh();
     }
@@ -1454,6 +1459,17 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
               />
             </div>
             <div>
+              <label className="text-xs text-muted block mb-1">Limite de fotos (opcional)</label>
+              <input
+                type="number"
+                value={maxPhotos}
+                onChange={(e) => setMaxPhotos(e.target.value)}
+                placeholder="Ilimitado"
+                min="1"
+                className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary"
+              />
+            </div>
+            <div>
               <label className="text-xs text-muted block mb-1">Validade (opcional)</label>
               <input
                 type="date"
@@ -1506,6 +1522,7 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
                   <th className="pb-3 font-medium">Desconto</th>
                   <th className="pb-3 font-medium text-right">Pedido min.</th>
                   <th className="pb-3 font-medium text-right">Usos</th>
+                  <th className="pb-3 font-medium text-right">Max fotos</th>
                   <th className="pb-3 font-medium">Validade</th>
                   <th className="pb-3 font-medium text-center">Status</th>
                   <th className="pb-3 font-medium text-right">Acoes</th>
@@ -1514,7 +1531,8 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
               <tbody>
                 {coupons.map((c) => {
                   const isExpired = c.expires_at && new Date(c.expires_at) < new Date();
-                  const isMaxed = c.max_uses !== null && c.used_count >= c.max_uses;
+                  const isMaxed = (c.max_uses !== null && c.used_count >= c.max_uses)
+                    || (c.max_photos !== null && (c.used_photos || 0) >= c.max_photos);
                   return (
                     <tr key={c.id} className="border-b border-border/50 last:border-0">
                       <td className="py-3 font-mono font-bold text-primary">{c.code}</td>
@@ -1529,6 +1547,16 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
                       <td className="py-3 text-right">
                         <span className="text-white">{c.used_count}</span>
                         <span className="text-muted">/{c.max_uses ?? "∞"}</span>
+                      </td>
+                      <td className="py-3 text-right">
+                        {c.max_photos ? (
+                          <>
+                            <span className="text-white">{c.used_photos || 0}</span>
+                            <span className="text-muted">/{c.max_photos}</span>
+                          </>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
                       </td>
                       <td className="py-3 text-muted">
                         {c.expires_at

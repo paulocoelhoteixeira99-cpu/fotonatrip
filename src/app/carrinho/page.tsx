@@ -35,6 +35,9 @@ export default function CarrinhoPage() {
     code: string;
     coupon_id: string;
     discount_cents: number;
+    max_photos: number | null;
+    covered_photos: number;
+    total_photos: number;
     label: string;
   } | null>(null);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
@@ -83,7 +86,7 @@ export default function CarrinhoPage() {
       const res = await fetch("/api/coupons/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: couponInput.trim(), total_cents: totalCents }),
+        body: JSON.stringify({ code: couponInput.trim(), total_cents: totalCents, photo_count: photoCount }),
       });
       const data = await res.json();
 
@@ -92,6 +95,9 @@ export default function CarrinhoPage() {
           code: data.code,
           coupon_id: data.coupon_id,
           discount_cents: data.discount_cents,
+          max_photos: data.max_photos,
+          covered_photos: data.covered_photos,
+          total_photos: data.total_photos,
           label: data.label,
         });
         setCouponError(null);
@@ -270,18 +276,26 @@ export default function CarrinhoPage() {
 
                     {/* Coupon */}
                     {appliedCoupon ? (
-                      <div className="flex items-center justify-between text-sm bg-primary/10 rounded-xl px-3 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <Tag className="w-3.5 h-3.5 text-primary" />
-                          <span className="text-primary font-medium">{appliedCoupon.code}</span>
-                          <span className="text-xs text-muted">({appliedCoupon.label})</span>
+                      <div className="text-sm bg-primary/10 rounded-xl px-3 py-2.5">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Tag className="w-3.5 h-3.5 text-primary" />
+                            <span className="text-primary font-medium">{appliedCoupon.code}</span>
+                            <span className="text-xs text-muted">({appliedCoupon.label})</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-primary font-medium">-{formatPrice(discountCents)}</span>
+                            <button onClick={handleRemoveCoupon} className="text-muted hover:text-red-400 transition-colors">
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-primary font-medium">-{formatPrice(discountCents)}</span>
-                          <button onClick={handleRemoveCoupon} className="text-muted hover:text-red-400 transition-colors">
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                        {appliedCoupon.max_photos && appliedCoupon.covered_photos < appliedCoupon.total_photos && (
+                          <p className="text-xs text-yellow-400 mt-1.5">
+                            Desconto aplicado em {appliedCoupon.covered_photos} de {appliedCoupon.total_photos} fotos
+                            (limite do cupom: {appliedCoupon.max_photos})
+                          </p>
+                        )}
                       </div>
                     ) : (
                       <div>

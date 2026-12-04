@@ -162,21 +162,50 @@ export async function POST(req: NextRequest) {
       const meetsMin = !coupon.min_order_cents || totalCents >= coupon.min_order_cents;
 
       if (notExpired && notMaxed && meetsMin) {
-        couponId = coupon.id;
-        couponCodeFinal = coupon.code;
+        // Calculate total photo count for max_photos limit
+        const totalPhotoCount = (individualPhotos?.length || 0)
+          + (packagePhotoIds?.length || 0)
+          + videoRecords.length;
 
-        if (coupon.discount_type === "percentage") {
-          discountCents = Math.round(totalCents * (coupon.discount_value / 100));
+        // Check remaining photos across purchases
+        const remainingPhotos = coupon.max_photos !== null
+          ? coupon.max_photos - (coupon.used_photos || 0)
+          : null;
+
+        // If photo limit exhausted, skip coupon
+        if (remainingPhotos !== null && remainingPhotos <= 0) {
+          // Coupon exhausted — don't apply
         } else {
-          discountCents = coupon.discount_value;
-        }
-        discountCents = Math.min(discountCents, totalCents);
+          couponId = coupon.id;
+          couponCodeFinal = coupon.code;
 
-        // Increment used_count
-        await supa
-          .from("coupons")
-          .update({ used_count: coupon.used_count + 1 })
-          .eq("id", coupon.id);
+          // How many photos this coupon covers in this order
+          const coveredPhotos = remainingPhotos !== null
+            ? Math.min(remainingPhotos, totalPhotoCount)
+            : totalPhotoCount;
+
+          // Eligible total proportional to covered photos
+          let eligibleTotal = totalCents;
+          if (totalPhotoCount > 0 && coveredPhotos < totalPhotoCount) {
+            eligibleTotal = Math.round(totalCents * (coveredPhotos / totalPhotoCount));
+          }
+
+          if (coupon.discount_type === "percentage") {
+            discountCents = Math.round(eligibleTotal * (coupon.discount_value / 100));
+          } else {
+            discountCents = Math.min(coupon.discount_value, eligibleTotal);
+          }
+          discountCents = Math.min(discountCents, totalCents);
+
+          // Increment used_count and used_photos
+          await supa
+            .from("coupons")
+            .update({
+              used_count: coupon.used_count + 1,
+              used_photos: (coupon.used_photos || 0) + coveredPhotos,
+            })
+            .eq("id", coupon.id);
+        }
       }
     }
   }
