@@ -317,7 +317,7 @@ export default function MinhasComprasPage() {
                                 <img
                                   src={thumbUrl}
                                   alt=""
-                                  className="w-full h-full object-cover"
+                                  className={`w-full h-full object-cover ${isVideo ? "object-top" : ""}`}
                                   loading="lazy"
                                 />
                               )}

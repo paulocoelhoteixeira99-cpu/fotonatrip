@@ -572,7 +572,7 @@ export default function EventoPublicPage() {
                           <img
                             src={thumbUrl}
                             alt=""
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
                             loading="lazy"
                           />
                         )}
@@ -910,65 +910,109 @@ export default function EventoPublicPage() {
         );
       })()}
 
-      {/* Video player modal */}
-      {playingVideo && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
-          onClick={() => setPlayingVideo(null)}
-        >
-          <button
-            onClick={() => setPlayingVideo(null)}
-            className="absolute top-4 right-4 z-10 text-white/60 hover:text-white transition-colors"
-          >
-            <X className="w-8 h-8" />
-          </button>
+      {/* Video player modal with navigation */}
+      {playingVideo && (() => {
+        const videoIdx = videos.findIndex((v) => v.id === playingVideo.id);
+        const hasPrevVideo = videoIdx > 0;
+        const hasNextVideo = videoIdx < videos.length - 1;
+        const goVideo = (dir: "prev" | "next") => {
+          const next = dir === "prev" ? videos[videoIdx - 1] : videos[videoIdx + 1];
+          if (next) setPlayingVideo(next);
+        };
+
+        return (
           <div
-            className="w-full max-w-4xl mx-4"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
+            onClick={() => setPlayingVideo(null)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft" && hasPrevVideo) goVideo("prev");
+              if (e.key === "ArrowRight" && hasNextVideo) goVideo("next");
+              if (e.key === "Escape") setPlayingVideo(null);
+            }}
+            tabIndex={0}
+            ref={(el) => el?.focus()}
           >
-            <video
-              src={playingVideo.watermark_path ? getPhotoUrl(playingVideo.watermark_path) : ""}
-              poster={playingVideo.thumbnail_path ? getPhotoUrl(playingVideo.thumbnail_path) : ""}
-              controls
-              autoPlay
-              className="w-full max-h-[80vh] rounded-xl"
-            />
-            <div className="flex items-center justify-between mt-4">
-              <span className="text-white font-semibold text-lg">
-                {formatPrice(playingVideo.price_cents)}
-              </span>
-              {!isInCart(playingVideo.id) ? (
-                <button
-                  onClick={() => {
-                    const photogId = playingVideo.photographer_id || event!.photographer_id;
-                    const photogName = (playingVideo.photographer_id && photographerNames.get(playingVideo.photographer_id))
-                      || photographer?.business_name || photographer?.full_name || "";
-                    addItem({
-                      photo_id: playingVideo.id,
-                      event_id: event!.id,
-                      event_title: event!.title,
-                      photographer_name: photogName,
-                      photographer_id: photogId,
-                      price_cents: playingVideo.price_cents,
-                      watermark_url: playingVideo.thumbnail_path ? getPhotoUrl(playingVideo.thumbnail_path) : "",
-                      is_video: true,
-                    });
-                  }}
-                  className="flex items-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors"
-                >
-                  <ShoppingCart className="w-4 h-4" />
-                  Adicionar ao carrinho
-                </button>
-              ) : (
-                <span className="flex items-center gap-2 text-sm text-primary bg-primary/10 px-4 py-2 rounded-xl">
-                  <Check className="w-4 h-4" />
-                  No carrinho
-                </span>
-              )}
+            <button
+              onClick={() => setPlayingVideo(null)}
+              className="absolute top-4 right-4 z-10 text-white/60 hover:text-white transition-colors"
+            >
+              <X className="w-8 h-8" />
+            </button>
+
+            {/* Prev arrow */}
+            {hasPrevVideo && (
+              <button
+                onClick={(e) => { e.stopPropagation(); goVideo("prev"); }}
+                className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-10 p-2 sm:p-3 rounded-full bg-black/50 hover:bg-black/70 text-white/70 hover:text-white transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+              </button>
+            )}
+
+            {/* Next arrow */}
+            {hasNextVideo && (
+              <button
+                onClick={(e) => { e.stopPropagation(); goVideo("next"); }}
+                className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-10 p-2 sm:p-3 rounded-full bg-black/50 hover:bg-black/70 text-white/70 hover:text-white transition-colors"
+              >
+                <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+              </button>
+            )}
+
+            <div
+              className="w-full max-w-4xl mx-12 sm:mx-16"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <video
+                key={playingVideo.id}
+                src={playingVideo.watermark_path ? getPhotoUrl(playingVideo.watermark_path) : ""}
+                poster={playingVideo.thumbnail_path ? getPhotoUrl(playingVideo.thumbnail_path) : ""}
+                controls
+                autoPlay
+                className="w-full max-h-[80vh] rounded-xl"
+              />
+              <div className="flex items-center justify-between mt-4">
+                <div className="flex items-center gap-3">
+                  <span className="text-white font-semibold text-lg">
+                    {formatPrice(playingVideo.price_cents)}
+                  </span>
+                  <span className="text-white/40 text-xs">
+                    {videoIdx + 1} / {videos.length}
+                  </span>
+                </div>
+                {!isInCart(playingVideo.id) ? (
+                  <button
+                    onClick={() => {
+                      const photogId = playingVideo.photographer_id || event!.photographer_id;
+                      const photogName = (playingVideo.photographer_id && photographerNames.get(playingVideo.photographer_id))
+                        || photographer?.business_name || photographer?.full_name || "";
+                      addItem({
+                        photo_id: playingVideo.id,
+                        event_id: event!.id,
+                        event_title: event!.title,
+                        photographer_name: photogName,
+                        photographer_id: photogId,
+                        price_cents: playingVideo.price_cents,
+                        watermark_url: playingVideo.thumbnail_path ? getPhotoUrl(playingVideo.thumbnail_path) : "",
+                        is_video: true,
+                      });
+                    }}
+                    className="flex items-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    Adicionar ao carrinho
+                  </button>
+                ) : (
+                  <span className="flex items-center gap-2 text-sm text-primary bg-primary/10 px-4 py-2 rounded-xl">
+                    <Check className="w-4 h-4" />
+                    No carrinho
+                  </span>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <Footer />
     </div>
