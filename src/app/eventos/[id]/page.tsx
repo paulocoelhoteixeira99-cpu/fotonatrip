@@ -634,9 +634,10 @@ export default function EventoPublicPage() {
             )
           ) : /* Photos grid */
           photos.length === 0 ? (
-            <div className="text-center py-20">
+            <div className="glass rounded-2xl p-10 text-center">
               <ImageIcon className="w-12 h-12 text-muted/30 mx-auto mb-4" />
-              <p className="text-muted">Nenhuma foto disponível neste evento.</p>
+              <p className="text-muted mb-1">As fotos deste evento estão sendo processadas.</p>
+              <p className="text-muted text-sm">Volte em breve para conferir!</p>
             </div>
           ) : (
             <>
