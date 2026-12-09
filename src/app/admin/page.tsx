@@ -1505,9 +1505,6 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
         </div>
       )}
 
-      {/* Recovery emails */}
-      <RecoverySection />
-
       {/* Coupons table */}
       {coupons.length === 0 ? (
         <div className="glass rounded-2xl p-10 text-center">
@@ -1606,6 +1603,9 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
           </div>
         </div>
       )}
+
+      {/* Recovery emails */}
+      <RecoverySection />
     </>
   );
 }
