@@ -35,6 +35,8 @@ import {
   Download,
   Receipt,
   ScanFace,
+  Mail,
+  Send,
 } from "lucide-react";
 
 // ─── Types ──────────────────────────────────────────────────
@@ -1503,6 +1505,9 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
         </div>
       )}
 
+      {/* Recovery emails */}
+      <RecoverySection />
+
       {/* Coupons table */}
       {coupons.length === 0 ? (
         <div className="glass rounded-2xl p-10 text-center">
@@ -1602,6 +1607,163 @@ function CouponsTab({ coupons, onRefresh }: { coupons: Coupon[]; onRefresh: () =
         </div>
       )}
     </>
+  );
+}
+
+// ─── Recovery Section ────────────────────────────────────
+
+interface RecoveryCandidate {
+  client_id: string;
+  email: string;
+  first_name: string;
+  event_id: string;
+  event_name: string;
+  event_date: string;
+}
+
+function RecoverySection() {
+  const [campaign, setCampaign] = useState("VOLTA50-1226");
+  const [couponCode, setCouponCode] = useState("VOLTA50");
+  const [testEmail, setTestEmail] = useState("");
+  const [candidates, setCandidates] = useState<RecoveryCandidate[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  async function handlePreview() {
+    setLoading(true);
+    setResult(null);
+    const params = new URLSearchParams({ campaign });
+    if (testEmail.trim()) params.set("test_email", testEmail.trim());
+    const res = await fetch(`/api/admin/recovery-email?${params}`);
+    const data = await res.json();
+    setCandidates(data.candidates || []);
+    setLoading(false);
+  }
+
+  async function handleSend() {
+    if (candidates.length === 0) return;
+    const target = testEmail.trim() ? `para ${testEmail.trim()}` : `para ${candidates.length} clientes`;
+    if (!confirm(`Enviar ${candidates.length} email(s) de recuperação ${target}?`)) return;
+    setSending(true);
+    setResult(null);
+    const res = await fetch("/api/admin/recovery-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        campaign,
+        coupon_code: couponCode,
+        test_email: testEmail.trim() || undefined,
+      }),
+    });
+    const data = await res.json();
+    setResult({ sent: data.sent || 0, failed: data.failed || 0 });
+    setCandidates([]);
+    setSending(false);
+  }
+
+  return (
+    <div className="glass rounded-2xl p-6 mb-8">
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center justify-between"
+      >
+        <h2 className="text-sm font-semibold flex items-center gap-2">
+          <Mail className="w-4 h-4 text-yellow-400" /> Recuperação de clientes
+        </h2>
+        <span className="text-muted text-xs">{expanded ? "Fechar" : "Expandir"}</span>
+      </button>
+
+      {expanded && (
+        <div className="mt-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+            <div>
+              <label className="text-xs text-muted block mb-1">Campanha</label>
+              <input
+                type="text"
+                value={campaign}
+                onChange={(e) => setCampaign(e.target.value)}
+                placeholder="VOLTA50-1226"
+                className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-muted block mb-1">Código do cupom</label>
+              <input
+                type="text"
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                placeholder="VOLTA50"
+                className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-muted block mb-1">Email de teste (opcional)</label>
+              <input
+                type="email"
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+                placeholder="Vazio = todos os candidatos"
+                className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary"
+              />
+            </div>
+          </div>
+
+          <div className="flex gap-3 mb-4">
+            <button
+              onClick={handlePreview}
+              disabled={loading || !campaign}
+              className="flex items-center gap-2 bg-white/10 hover:bg-white/15 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
+              Preview
+            </button>
+            <button
+              onClick={handleSend}
+              disabled={sending || candidates.length === 0}
+              className="flex items-center gap-2 bg-yellow-500 hover:bg-yellow-600 text-black px-4 py-2.5 rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
+            >
+              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              Enviar {candidates.length > 0 ? `(${candidates.length})` : ""}
+            </button>
+          </div>
+
+          {result && (
+            <div className={`text-sm mb-4 px-4 py-3 rounded-xl ${result.failed > 0 ? "bg-red-500/10 text-red-400" : "bg-green-500/10 text-green-400"}`}>
+              {result.sent} enviado(s){result.failed > 0 ? `, ${result.failed} falha(s)` : ""} — registrados em recovery_emails
+            </div>
+          )}
+
+          {candidates.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-muted border-b border-border">
+                    <th className="pb-3 pr-4 font-medium">Email</th>
+                    <th className="pb-3 pr-4 font-medium">Nome</th>
+                    <th className="pb-3 pr-4 font-medium">Evento</th>
+                    <th className="pb-3 font-medium">Data do evento</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {candidates.map((c, i) => (
+                    <tr key={`${c.client_id}-${c.event_id}-${i}`} className="border-b border-border/50 last:border-0">
+                      <td className="py-2 pr-4 text-muted">{c.email}</td>
+                      <td className="py-2 pr-4">{c.first_name}</td>
+                      <td className="py-2 pr-4 text-primary">{c.event_name}</td>
+                      <td className="py-2 text-muted">
+                        {c.event_date ? new Date(c.event_date).toLocaleDateString("pt-BR") : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

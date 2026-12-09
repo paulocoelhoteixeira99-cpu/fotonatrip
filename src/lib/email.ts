@@ -176,6 +176,62 @@ export async function notifySale(orderId: string) {
   }
 }
 
+export async function sendRecoveryEmail(params: {
+  email: string;
+  firstName: string;
+  eventName: string;
+  eventId: string;
+  couponCode: string;
+}) {
+  if (!process.env.RESEND_API_KEY) {
+    console.warn("Email: RESEND_API_KEY not set, skipping recovery email");
+    return false;
+  }
+  const resend = new Resend(process.env.RESEND_API_KEY);
+
+  const eventLink = `https://www.fotonatrip.com.br/eventos/${params.eventId}`;
+
+  await resend.emails.send({
+    from: "Fotonatrip <vendas@fotonatrip.com.br>",
+    to: params.email,
+    subject: `Ei ${params.firstName}, suas fotos do ${params.eventName} vão expirar! 📸`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 20px;">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h1 style="color: #0d9668; margin: 0; font-size: 24px;">Fotonatrip</h1>
+        </div>
+        <p style="font-size: 16px;">Ei, <strong>${params.firstName}</strong>!</p>
+        <p style="font-size: 16px;">Você participou do <strong>${params.eventName}</strong>, lembra?</p>
+        <p style="font-size: 15px; color: #444;">
+          As fotos do seu evento em breve serão excluídas do site. Sabemos que às vezes a gente fica na dúvida sobre quais fotos levar — por isso estamos te oferecendo um cupom especial:
+        </p>
+        <div style="background: #0d9668; border-radius: 12px; padding: 24px; margin: 24px 0; text-align: center;">
+          <p style="margin: 0 0 4px; font-size: 13px; color: rgba(255,255,255,0.8); text-transform: uppercase; letter-spacing: 1px;">Seu cupom</p>
+          <p style="margin: 0; font-size: 28px; font-weight: bold; color: white; letter-spacing: 2px;">${params.couponCode}</p>
+          <p style="margin: 8px 0 0; font-size: 15px; color: rgba(255,255,255,0.9);">50% de desconto em todas as fotos</p>
+        </div>
+        <p style="font-size: 15px; color: #444; text-align: center;">
+          É só acessar o evento, escolher suas fotos e aplicar o cupom no checkout.
+        </p>
+        <div style="text-align: center; margin-top: 24px;">
+          <a href="${eventLink}"
+             style="background: #0d9668; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px;">
+            Garantir minhas fotos
+          </a>
+        </div>
+        <hr style="margin: 32px 0 16px; border: none; border-top: 1px solid #eee;" />
+        <p style="font-size: 12px; color: #999; text-align: center;">
+          Não quer mais receber esses emails? Basta ignorar — não enviaremos novamente para este evento.<br/><br/>
+          Fotonatrip — Suas fotos, sua história<br/>
+          www.fotonatrip.com.br
+        </p>
+      </div>
+    `,
+  });
+
+  return true;
+}
+
 export async function notifyPayout(batchId: string) {
   try {
     if (!process.env.RESEND_API_KEY) {
