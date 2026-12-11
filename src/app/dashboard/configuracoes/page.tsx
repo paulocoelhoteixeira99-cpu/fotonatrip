@@ -220,7 +220,7 @@ export default function ConfiguracoesPage() {
               <p className="text-sm font-medium">Chave Pix</p>
               <p className="text-xs text-muted mt-1">
                 Cadastre sua chave Pix e receba os repasses das vendas diretamente na sua conta bancária.
-                Os repasses são processados pela plataforma.
+                Os repasses são processados semanalmente pela plataforma.
               </p>
             </div>
           </div>
@@ -284,8 +284,8 @@ export default function ConfiguracoesPage() {
               <p className="text-sm font-medium">Mercado Pago {mpConnected && <span className="text-primary text-xs ml-1">(conectado)</span>}</p>
               <p className="text-xs text-muted mt-1">
                 {mpConnected
-                  ? `Seus pagamentos são recebidos automaticamente na sua conta do Mercado Pago. ID: ${mpUserId}`
-                  : "Opcional — conecte para receber o valor no ato da venda, automaticamente na sua conta do Mercado Pago. Não tem conta? Sem problema, basta cadastrar a chave Pix acima."
+                  ? `Seus pagamentos de eventos próprios são recebidos automaticamente no ato da venda. ID: ${mpUserId}`
+                  : "Opcional — conecte para receber o valor no ato da venda, direto na sua conta do Mercado Pago (válido para eventos próprios, não compartilhados). Não tem conta? Sem problema, basta cadastrar a chave Pix acima."
                 }
               </p>
             </div>
