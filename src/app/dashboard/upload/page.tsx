@@ -97,13 +97,20 @@ export default function UploadPage() {
 
     const filenames = pendingFiles.map((f) => f.file.name);
 
-    const { data: existing } = await supabase
-      .from("photos")
-      .select("id, original_filename, storage_path, watermark_path")
-      .eq("event_id", selectedEvent)
-      .in("original_filename", filenames);
+    // Batch duplicate check to avoid URL length limit with large uploads
+    const BATCH_SIZE = 50;
+    const existing: { id: string; original_filename: string; storage_path: string; watermark_path: string }[] = [];
+    for (let i = 0; i < filenames.length; i += BATCH_SIZE) {
+      const batch = filenames.slice(i, i + BATCH_SIZE);
+      const { data } = await supabase
+        .from("photos")
+        .select("id, original_filename, storage_path, watermark_path")
+        .eq("event_id", selectedEvent)
+        .in("original_filename", batch);
+      if (data) existing.push(...data);
+    }
 
-    if (existing && existing.length > 0) {
+    if (existing.length > 0) {
       setDuplicates(
         existing.map((p) => ({
           filename: p.original_filename,
