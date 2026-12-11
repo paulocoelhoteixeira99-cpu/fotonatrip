@@ -948,6 +948,26 @@ export default function EventoDetailPage() {
     }
   }
 
+  async function handlePhotoDownload(e: React.MouseEvent, photoId: string) {
+    e.stopPropagation();
+    e.preventDefault();
+    try {
+      const response = await fetch(`/api/download?photo_id=${photoId}`);
+      if (!response.ok) throw new Error("Download failed");
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `fotonatrip-${photoId.slice(0, 8)}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      alert("Erro no download. Tente novamente.");
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -1890,15 +1910,13 @@ export default function EventoDetailPage() {
                   </div>
                 )}
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
-                  <a
-                    href={`/api/download?photo_id=${photo.id}`}
-                    onClick={(e) => e.stopPropagation()}
+                  <button
+                    onClick={(e) => handlePhotoDownload(e, photo.id)}
                     className="p-2 bg-white/20 hover:bg-white/30 rounded-lg text-white transition-colors"
                     title="Baixar foto original"
-                    download
                   >
                     <Download className="w-4 h-4" />
-                  </a>
+                  </button>
                   {isOwner && !isCover && (
                     <button
                       onClick={(e) => { e.stopPropagation(); setCoverToConfirm(photo.storage_path); }}
@@ -2111,14 +2129,13 @@ export default function EventoDetailPage() {
                 <p className="text-white/40 text-xs">{previewPhoto.original_filename}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href={`/api/download?photo_id=${previewPhoto.id}`}
-                  download
+                <button
+                  onClick={(e) => handlePhotoDownload(e, previewPhoto.id)}
                   className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-lg text-sm transition-colors"
                 >
                   <Download className="w-4 h-4" />
                   Baixar
-                </a>
+                </button>
                 {isOwner && (
                   <button
                     onClick={() => setCoverToConfirm(previewPhoto.storage_path)}

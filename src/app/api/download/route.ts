@@ -19,8 +19,6 @@ export async function GET(request: NextRequest) {
   }
 
   let storagePath: string;
-  let filename: string;
-  let contentType: string;
   let photographerId: string;
   let eventPhotographerId: string;
 
@@ -36,8 +34,6 @@ export async function GET(request: NextRequest) {
     }
 
     storagePath = video.storage_path;
-    filename = video.original_filename || `fotonatrip-${videoId.slice(0, 8)}.mp4`;
-    contentType = "video/mp4";
     photographerId = video.photographer_id;
     eventPhotographerId = (video.events as unknown as { photographer_id: string }).photographer_id;
   } else {
@@ -52,8 +48,6 @@ export async function GET(request: NextRequest) {
     }
 
     storagePath = photo.storage_path;
-    filename = photo.original_filename || `fotonatrip-${photoId!.slice(0, 8)}.jpg`;
-    contentType = photo.storage_path.endsWith(".png") ? "image/png" : "image/jpeg";
     photographerId = photo.photographer_id;
     eventPhotographerId = (photo.events as unknown as { photographer_id: string }).photographer_id;
   }
@@ -88,16 +82,6 @@ export async function GET(request: NextRequest) {
     orderItem = item;
   }
 
-  // Fetch file from CDN
-  const fileUrl = `${CDN_URL}/${storagePath}`;
-  const res = await fetch(fileUrl);
-
-  if (!res.ok) {
-    return NextResponse.json({ error: "Failed to fetch file" }, { status: 502 });
-  }
-
-  const blob = await res.blob();
-
   // Track download
   if (orderItem) {
     await supabase
@@ -106,12 +90,7 @@ export async function GET(request: NextRequest) {
       .eq("id", orderItem.id);
   }
 
-  return new NextResponse(blob, {
-    headers: {
-      "Content-Type": contentType,
-      "Content-Length": String(blob.size),
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Cache-Control": "private, no-cache",
-    },
-  });
+  // Redirect to CDN instead of proxying (saves Vercel bandwidth)
+  const fileUrl = `${CDN_URL}/${storagePath}`;
+  return NextResponse.redirect(fileUrl);
 }

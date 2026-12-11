@@ -154,22 +154,27 @@ export default function MinhasComprasPage() {
         });
       }
     } else {
-      // Photo: existing simple download
+      // Photo: fetch+blob download (API redirects to CDN, data flows direct)
       setDownloading(item.id);
       try {
+        const response = await fetch(`/api/download?photo_id=${item.photo_id}`);
+        if (!response.ok) throw new Error("Download failed");
+        const blob = await response.blob();
+        const blobUrl = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = `/api/download?photo_id=${item.photo_id}`;
+        a.href = blobUrl;
         a.download = `fotonatrip-${item.photo_id!.slice(0, 8)}.jpg`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        URL.revokeObjectURL(blobUrl);
       } catch {
         if (item.photo) {
           const photoUrl = getPhotoUrl(item.photo.storage_path);
           window.open(photoUrl, "_blank");
         }
       }
-      setTimeout(() => setDownloading(null), 1500);
+      setDownloading(null);
     }
   }
 
