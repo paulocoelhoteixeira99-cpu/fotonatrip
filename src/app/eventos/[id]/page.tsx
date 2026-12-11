@@ -108,8 +108,8 @@ function EventCountdown({ scheduledAt, onExpired }: { scheduledAt: string; onExp
 
   return (
     <div className="glass rounded-2xl p-8 md:p-12 text-center max-w-2xl mx-auto">
-      <div className="w-16 h-16 rounded-full bg-yellow-500/10 flex items-center justify-center mx-auto mb-6">
-        <Clock className="w-8 h-8 text-yellow-400" />
+      <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-6">
+        <Clock className="w-8 h-8 text-primary" />
       </div>
       <h2 className="text-xl md:text-2xl font-bold mb-2">Fotos em breve!</h2>
       <p className="text-muted text-sm mb-8">
@@ -118,8 +118,8 @@ function EventCountdown({ scheduledAt, onExpired }: { scheduledAt: string; onExp
       <div className="flex items-center justify-center gap-3 md:gap-4 mb-8">
         {blocks.map((b) => (
           <div key={b.label} className="flex flex-col items-center">
-            <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center mb-1.5">
-              <span className="text-2xl md:text-3xl font-bold text-yellow-400">
+            <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-1.5">
+              <span className="text-2xl md:text-3xl font-bold text-primary">
                 {String(b.value).padStart(2, "0")}
               </span>
             </div>

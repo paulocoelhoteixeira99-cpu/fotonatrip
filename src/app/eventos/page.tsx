@@ -51,9 +51,9 @@ function CountdownBadge({ scheduledAt }: { scheduledAt: string }) {
   }, [scheduledAt]);
 
   return (
-    <div className="absolute top-3 left-3 bg-yellow-500/90 backdrop-blur-sm rounded-full px-3 py-1 flex items-center gap-1.5">
-      <Clock className="w-3 h-3 text-black" />
-      <span className="text-xs text-black font-semibold">{remaining}</span>
+    <div className="absolute top-3 left-3 bg-primary/90 backdrop-blur-sm rounded-full px-3 py-1 flex items-center gap-1.5">
+      <Clock className="w-3 h-3 text-white" />
+      <span className="text-xs text-white font-semibold">{remaining}</span>
     </div>
   );
 }
