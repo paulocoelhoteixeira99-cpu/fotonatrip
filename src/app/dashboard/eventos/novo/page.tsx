@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, CalendarClock, DollarSign, Package, Users, Info } from "lucide-react";
@@ -39,8 +39,22 @@ export default function NovoEventoPage() {
   const [cities, setCities] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [hasPixKey, setHasPixKey] = useState<boolean | null>(null);
   const router = useRouter();
   const supabase = createClient();
+
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase
+        .from("photographers")
+        .select("pix_key, pix_key_type")
+        .eq("id", user.id)
+        .single();
+      setHasPixKey(!!(data?.pix_key && data?.pix_key_type));
+    })();
+  }, []);
 
   async function fetchCities(uf: string) {
     if (!uf) { setCities([]); return; }
@@ -150,7 +164,24 @@ export default function NovoEventoPage() {
         Preencha as informações do evento para começar a enviar fotos.
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      {hasPixKey === false && (
+        <div className="glass rounded-2xl p-6 mb-6 border border-yellow-400/30">
+          <p className="text-sm text-yellow-400 font-medium mb-2">
+            Cadastre sua chave Pix para criar eventos
+          </p>
+          <p className="text-xs text-muted mb-4">
+            Você precisa ter uma chave Pix cadastrada nas configurações para poder receber o valor das suas vendas.
+          </p>
+          <Link
+            href="/dashboard/configuracoes"
+            className="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-xl font-medium transition-colors text-sm"
+          >
+            Ir para configurações
+          </Link>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className={`space-y-6 ${hasPixKey === false ? "opacity-40 pointer-events-none" : ""}`}>
         <div>
           <label className="text-sm text-muted mb-2 block">
             Nome do evento *
