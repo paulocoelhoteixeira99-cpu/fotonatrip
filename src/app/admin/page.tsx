@@ -531,12 +531,21 @@ function DownloadOrderButton({ orderId, photoCount }: { orderId: string; photoCo
       const { photos } = await res.json();
 
       for (const photo of photos) {
+        const apiRes = await fetch(`/api/download?photo_id=${photo.photo_id}`);
+        if (!apiRes.ok) continue;
+        const { url, filename } = await apiRes.json();
+
+        const fileRes = await fetch(url);
+        if (!fileRes.ok) continue;
+        const blob = await fileRes.blob();
+        const blobUrl = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        link.href = `/api/download?photo_id=${photo.photo_id}`;
-        link.download = photo.filename;
+        link.href = blobUrl;
+        link.download = filename;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        URL.revokeObjectURL(blobUrl);
         // Small delay between downloads to avoid browser blocking
         if (photos.length > 1) await new Promise((r) => setTimeout(r, 500));
       }
