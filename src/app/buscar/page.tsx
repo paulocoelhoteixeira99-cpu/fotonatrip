@@ -178,7 +178,7 @@ function BuscarContent() {
     const { data, error } = await supabase.rpc("search_faces_by_embedding", {
       query_embedding: embeddingStr,
       similarity_threshold: 0.4,
-      max_results: 100,
+      max_results: 200,
       filter_event_id: selectedEvent.id,
     });
 
