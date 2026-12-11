@@ -107,7 +107,7 @@ export default function MinhasComprasPage() {
         // Get CDN URL from API (validates permissions)
         const apiRes = await fetch(`/api/download?video_id=${item.video_id}`);
         if (!apiRes.ok) throw new Error("Download failed");
-        const { url } = await apiRes.json();
+        const { url, filename } = await apiRes.json();
 
         // Fetch directly from CDN (bypasses Vercel bandwidth)
         const response = await fetch(url);
@@ -135,7 +135,7 @@ export default function MinhasComprasPage() {
         const blobUrl = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = blobUrl;
-        a.download = `fotonatrip-${item.video_id!.slice(0, 8)}.mp4`;
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -163,7 +163,7 @@ export default function MinhasComprasPage() {
       try {
         const apiRes = await fetch(`/api/download?photo_id=${item.photo_id}`);
         if (!apiRes.ok) throw new Error("Download failed");
-        const { url } = await apiRes.json();
+        const { url, filename } = await apiRes.json();
 
         const response = await fetch(url);
         if (!response.ok) throw new Error("Download failed");
@@ -171,7 +171,7 @@ export default function MinhasComprasPage() {
         const blobUrl = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = blobUrl;
-        a.download = `fotonatrip-${item.photo_id!.slice(0, 8)}.jpg`;
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);

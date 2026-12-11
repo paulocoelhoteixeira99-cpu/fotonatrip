@@ -954,7 +954,7 @@ export default function EventoDetailPage() {
     try {
       const apiRes = await fetch(`/api/download?photo_id=${photoId}`);
       if (!apiRes.ok) throw new Error("Download failed");
-      const { url } = await apiRes.json();
+      const { url, filename } = await apiRes.json();
 
       const response = await fetch(url);
       if (!response.ok) throw new Error("Download failed");
@@ -962,7 +962,7 @@ export default function EventoDetailPage() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `fotonatrip-${photoId.slice(0, 8)}.jpg`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

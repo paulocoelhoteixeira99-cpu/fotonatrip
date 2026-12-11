@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
   }
 
   let storagePath: string;
+  let filename: string;
   let photographerId: string;
   let eventPhotographerId: string;
 
@@ -34,6 +35,7 @@ export async function GET(request: NextRequest) {
     }
 
     storagePath = video.storage_path;
+    filename = video.original_filename || `fotonatrip-${videoId.slice(0, 8)}.mp4`;
     photographerId = video.photographer_id;
     eventPhotographerId = (video.events as unknown as { photographer_id: string }).photographer_id;
   } else {
@@ -48,6 +50,7 @@ export async function GET(request: NextRequest) {
     }
 
     storagePath = photo.storage_path;
+    filename = photo.original_filename || `fotonatrip-${photoId!.slice(0, 8)}.jpg`;
     photographerId = photo.photographer_id;
     eventPhotographerId = (photo.events as unknown as { photographer_id: string }).photographer_id;
   }
@@ -92,5 +95,5 @@ export async function GET(request: NextRequest) {
 
   // Return CDN URL — client fetches directly (CORS configured on DO Spaces)
   const fileUrl = `${CDN_URL}/${storagePath}`;
-  return NextResponse.json({ url: fileUrl });
+  return NextResponse.json({ url: fileUrl, filename });
 }
