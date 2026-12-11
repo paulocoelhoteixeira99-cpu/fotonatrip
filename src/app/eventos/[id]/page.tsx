@@ -21,6 +21,7 @@ import {
   ZoomIn,
   Film,
   Play,
+  Clock,
 } from "lucide-react";
 import { useCart, formatPrice } from "@/lib/cart";
 import { getPhotoUrl } from "@/lib/photos";
@@ -37,6 +38,8 @@ interface Event {
   event_date: string | null;
   event_date_end: string | null;
   photo_count: number;
+  status: string;
+  scheduled_at: string | null;
 }
 
 interface Photo {
@@ -61,6 +64,74 @@ interface Video {
 interface Photographer {
   full_name: string;
   business_name: string | null;
+}
+
+function EventCountdown({ scheduledAt, onExpired }: { scheduledAt: string; onExpired: () => void }) {
+  const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0, expired: false });
+
+  useEffect(() => {
+    function update() {
+      const diff = new Date(scheduledAt).getTime() - Date.now();
+      if (diff <= 0) {
+        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0, expired: true });
+        onExpired();
+        return;
+      }
+      setTimeLeft({
+        days: Math.floor(diff / 86400000),
+        hours: Math.floor((diff % 86400000) / 3600000),
+        minutes: Math.floor((diff % 3600000) / 60000),
+        seconds: Math.floor((diff % 60000) / 1000),
+        expired: false,
+      });
+    }
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [scheduledAt, onExpired]);
+
+  if (timeLeft.expired) {
+    return (
+      <div className="glass rounded-2xl p-10 text-center">
+        <div className="w-12 h-12 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        <p className="text-foreground font-medium">Liberando fotos...</p>
+      </div>
+    );
+  }
+
+  const blocks = [
+    { value: timeLeft.days, label: "dias" },
+    { value: timeLeft.hours, label: "horas" },
+    { value: timeLeft.minutes, label: "min" },
+    { value: timeLeft.seconds, label: "seg" },
+  ];
+
+  return (
+    <div className="glass rounded-2xl p-8 md:p-12 text-center max-w-2xl mx-auto">
+      <div className="w-16 h-16 rounded-full bg-yellow-500/10 flex items-center justify-center mx-auto mb-6">
+        <Clock className="w-8 h-8 text-yellow-400" />
+      </div>
+      <h2 className="text-xl md:text-2xl font-bold mb-2">Fotos em breve!</h2>
+      <p className="text-muted text-sm mb-8">
+        As fotos deste evento serão liberadas em:
+      </p>
+      <div className="flex items-center justify-center gap-3 md:gap-4 mb-8">
+        {blocks.map((b) => (
+          <div key={b.label} className="flex flex-col items-center">
+            <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center mb-1.5">
+              <span className="text-2xl md:text-3xl font-bold text-yellow-400">
+                {String(b.value).padStart(2, "0")}
+              </span>
+            </div>
+            <span className="text-[11px] text-muted uppercase tracking-wider">{b.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-muted">
+        A página será atualizada automaticamente quando as fotos forem liberadas.
+      </p>
+    </div>
+  );
 }
 
 const PHOTOS_PER_PAGE = 20;
@@ -93,28 +164,33 @@ export default function EventoPublicPage() {
     loadEvent();
   }, [id]);
 
+  const isScheduled = event?.status === "scheduled";
+
   useEffect(() => {
-    if (event) loadPhotos();
+    if (event && !isScheduled) loadPhotos();
   }, [event, page]);
 
   // Auto-open "sem rosto" tab if URL has ?tab=sem-rosto
   useEffect(() => {
-    if (event && searchParams.get("tab") === "sem-rosto") {
+    if (event && !isScheduled && searchParams.get("tab") === "sem-rosto") {
       setActiveGalleryTab("unidentified");
       loadUnidentifiedPhotos();
     }
   }, [event]);
 
   useEffect(() => {
-    if (event) loadVideos();
+    if (event && !isScheduled) loadVideos();
   }, [event]);
 
   async function loadEvent() {
+    // Auto-activate scheduled events that have passed
+    await supabase.rpc("activate_scheduled_events");
+
     const { data } = await supabase
       .from("events")
       .select("*")
       .eq("id", id)
-      .eq("status", "active")
+      .in("status", ["active", "scheduled"])
       .single();
 
     if (data) {
@@ -402,17 +478,27 @@ export default function EventoPublicPage() {
               </div>
             </div>
 
-            <Link
-              href={`/buscar?evento=${event.id}`}
-              className="flex items-center gap-2 bg-primary hover:bg-primary-dark text-white px-6 py-3 rounded-xl font-medium transition-colors glow-green hover:scale-105 whitespace-nowrap w-fit"
-            >
-              <ScanFace className="w-5 h-5" />
-              Encontrar minhas fotos
-            </Link>
+            {!isScheduled && (
+              <Link
+                href={`/buscar?evento=${event.id}`}
+                className="flex items-center gap-2 bg-primary hover:bg-primary-dark text-white px-6 py-3 rounded-xl font-medium transition-colors glow-green hover:scale-105 whitespace-nowrap w-fit"
+              >
+                <ScanFace className="w-5 h-5" />
+                Encontrar minhas fotos
+              </Link>
+            )}
           </div>
 
+          {/* Countdown for scheduled events */}
+          {isScheduled && event.scheduled_at && (
+            <EventCountdown
+              scheduledAt={event.scheduled_at}
+              onExpired={() => window.location.reload()}
+            />
+          )}
+
           {/* Filter tabs */}
-          <div className="flex flex-col gap-2 mb-8">
+          {!isScheduled && (<><div className="flex flex-col gap-2 mb-8">
             <div className="flex items-center gap-2 overflow-x-auto">
               <button
                 onClick={() => { setShowUnidentified(false); setActiveGalleryTab("photos"); setPage(0); }}
@@ -771,6 +857,7 @@ export default function EventoPublicPage() {
               )}
             </>
           )}
+          </>)}
 
         </div>
       </div>

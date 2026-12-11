@@ -13,6 +13,7 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  Clock,
 } from "lucide-react";
 
 interface Event {
@@ -26,6 +27,35 @@ interface Event {
   event_date_end: string | null;
   photo_count: number;
   cover_url: string | null;
+  status: string;
+  scheduled_at: string | null;
+}
+
+function CountdownBadge({ scheduledAt }: { scheduledAt: string }) {
+  const [remaining, setRemaining] = useState("");
+
+  useEffect(() => {
+    function update() {
+      const diff = new Date(scheduledAt).getTime() - Date.now();
+      if (diff <= 0) { setRemaining("Liberando..."); return; }
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      if (d > 0) setRemaining(`${d}d ${h}h`);
+      else if (h > 0) setRemaining(`${h}h ${m}min`);
+      else setRemaining(`${m}min`);
+    }
+    update();
+    const id = setInterval(update, 60000);
+    return () => clearInterval(id);
+  }, [scheduledAt]);
+
+  return (
+    <div className="absolute top-3 left-3 bg-yellow-500/90 backdrop-blur-sm rounded-full px-3 py-1 flex items-center gap-1.5">
+      <Clock className="w-3 h-3 text-black" />
+      <span className="text-xs text-black font-semibold">{remaining}</span>
+    </div>
+  );
 }
 
 const PAGE_SIZE = 12;
@@ -66,10 +96,10 @@ export default function EventosPage() {
     let query = supabase
       .from("events")
       .select(
-        "id, title, description, location, city, state, event_date, event_date_end, photo_count, cover_url",
+        "id, title, description, location, city, state, event_date, event_date_end, photo_count, cover_url, status, scheduled_at",
         { count: "exact" }
       )
-      .eq("status", "active");
+      .in("status", ["active", "scheduled"]);
 
     if (fotografoId) query = query.eq("photographer_id", fotografoId);
     if (dateFrom) query = query.or(`event_date_end.gte.${dateFrom},and(event_date_end.is.null,event_date.gte.${dateFrom})`);
@@ -204,6 +234,9 @@ export default function EventosPage() {
                       <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/5 to-transparent cover-fallback ${event.cover_url ? "hidden" : ""}`}>
                         <ImageIcon className="w-10 h-10 text-muted/20" />
                       </div>
+                      {event.status === "scheduled" && event.scheduled_at && (
+                        <CountdownBadge scheduledAt={event.scheduled_at} />
+                      )}
                       <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm rounded-full px-3 py-1 flex items-center gap-1.5">
                         <ImageIcon className="w-3 h-3 text-white" />
                         <span className="text-xs text-white font-medium">

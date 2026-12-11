@@ -303,7 +303,7 @@ export default function NovoEventoPage() {
             <div className="mt-3">
               <label className="text-xs text-muted mb-1.5 block flex items-center gap-1.5">
                 <CalendarClock className="w-3.5 h-3.5" />
-                Data e hora de ativacao
+                Data e hora de liberação das fotos
               </label>
               <input
                 type="datetime-local"

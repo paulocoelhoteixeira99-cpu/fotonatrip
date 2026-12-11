@@ -1395,9 +1395,9 @@ export default function EventoDetailPage() {
           </div>
         )}
         <p className="text-xs text-muted mt-2">
-          {event.status === "active" && "Evento visivel para clientes no site."}
-          {event.status === "inactive" && "Evento oculto. Clientes nao conseguem ver."}
-          {event.status === "scheduled" && "Evento sera ativado automaticamente na data definida."}
+          {event.status === "active" && "Evento visível para clientes no site."}
+          {event.status === "inactive" && "Evento oculto. Clientes não conseguem ver."}
+          {event.status === "scheduled" && "Evento visível no site, mas as fotos só serão liberadas na data definida."}
         </p>
       </div>}
 
