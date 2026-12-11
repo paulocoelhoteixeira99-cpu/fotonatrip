@@ -84,7 +84,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const addPackage = useCallback((pkg: CartItem) => {
     setItems((prev) => {
       const filtered = prev.filter((i) => i.event_id !== pkg.event_id);
-      trackCart("add_package", pkg.event_id, pkg.photo_id, pkg.price_cents);
+      trackCart("add_package", pkg.event_id, undefined, pkg.price_cents);
       return [...filtered, { ...pkg, is_package: true }];
     });
   }, []);
@@ -92,7 +92,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const removeItem = useCallback((photo_id: string) => {
     setItems((prev) => {
       const item = prev.find((i) => i.photo_id === photo_id);
-      if (item) trackCart("remove", item.event_id, item.photo_id, item.price_cents);
+      if (item) trackCart("remove", item.event_id, item.is_package ? undefined : item.photo_id, item.price_cents);
       return prev.filter((i) => i.photo_id !== photo_id);
     });
   }, []);
