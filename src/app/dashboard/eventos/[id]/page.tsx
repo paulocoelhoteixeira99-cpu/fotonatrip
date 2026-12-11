@@ -952,7 +952,11 @@ export default function EventoDetailPage() {
     e.stopPropagation();
     e.preventDefault();
     try {
-      const response = await fetch(`/api/download?photo_id=${photoId}`);
+      const apiRes = await fetch(`/api/download?photo_id=${photoId}`);
+      if (!apiRes.ok) throw new Error("Download failed");
+      const { url } = await apiRes.json();
+
+      const response = await fetch(url);
       if (!response.ok) throw new Error("Download failed");
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);

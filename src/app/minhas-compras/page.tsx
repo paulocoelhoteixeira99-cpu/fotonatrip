@@ -104,9 +104,13 @@ export default function MinhasComprasPage() {
       setDownloadProgress((prev) => ({ ...prev, [itemKey]: 0 }));
 
       try {
-        const url = `/api/download?video_id=${item.video_id}`;
-        const response = await fetch(url);
+        // Get CDN URL from API (validates permissions)
+        const apiRes = await fetch(`/api/download?video_id=${item.video_id}`);
+        if (!apiRes.ok) throw new Error("Download failed");
+        const { url } = await apiRes.json();
 
+        // Fetch directly from CDN (bypasses Vercel bandwidth)
+        const response = await fetch(url);
         if (!response.ok) throw new Error("Download failed");
 
         const contentLength = Number(response.headers.get("Content-Length"));
@@ -154,10 +158,14 @@ export default function MinhasComprasPage() {
         });
       }
     } else {
-      // Photo: fetch+blob download (API redirects to CDN, data flows direct)
+      // Photo: get URL from API, fetch directly from CDN
       setDownloading(item.id);
       try {
-        const response = await fetch(`/api/download?photo_id=${item.photo_id}`);
+        const apiRes = await fetch(`/api/download?photo_id=${item.photo_id}`);
+        if (!apiRes.ok) throw new Error("Download failed");
+        const { url } = await apiRes.json();
+
+        const response = await fetch(url);
         if (!response.ok) throw new Error("Download failed");
         const blob = await response.blob();
         const blobUrl = URL.createObjectURL(blob);

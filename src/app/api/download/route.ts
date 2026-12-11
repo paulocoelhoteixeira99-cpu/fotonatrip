@@ -90,7 +90,7 @@ export async function GET(request: NextRequest) {
       .eq("id", orderItem.id);
   }
 
-  // Redirect to CDN — CORS configured on DO Spaces bucket
+  // Return CDN URL — client fetches directly (CORS configured on DO Spaces)
   const fileUrl = `${CDN_URL}/${storagePath}`;
-  return NextResponse.redirect(fileUrl);
+  return NextResponse.json({ url: fileUrl });
 }
