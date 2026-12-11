@@ -217,20 +217,21 @@ export default function ConfiguracoesPage() {
               <KeyRound className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <p className="text-sm font-medium">Chave Pix</p>
+              <p className="text-sm font-medium">Chave Pix <span className="text-red-400 text-xs">(obrigatório)</span></p>
               <p className="text-xs text-muted mt-1">
-                Cadastre sua chave Pix e receba os repasses das vendas diretamente na sua conta bancária.
-                Os repasses são processados semanalmente pela plataforma.
+                Cadastre sua chave Pix para receber os repasses das vendas na sua conta bancária.
+                Os repasses são processados semanalmente pela plataforma. Necessário para eventos compartilhados.
               </p>
             </div>
           </div>
 
           <div className="space-y-4">
             <div>
-              <label className="text-sm text-muted mb-2 block">Tipo da chave</label>
+              <label className="text-sm text-muted mb-2 block">Tipo da chave <span className="text-red-400">*</span></label>
               <select
                 value={pixKeyType}
                 onChange={(e) => { setPixKeyType(e.target.value); markChanged(); }}
+                required
                 className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary transition-colors [color-scheme:dark]"
               >
                 <option value="">Selecione o tipo</option>
@@ -243,11 +244,12 @@ export default function ConfiguracoesPage() {
             </div>
 
             <div>
-              <label className="text-sm text-muted mb-2 block">Chave Pix</label>
+              <label className="text-sm text-muted mb-2 block">Chave Pix <span className="text-red-400">*</span></label>
               <input
                 type="text"
                 value={pixKey}
                 onChange={(e) => { setPixKey(e.target.value); markChanged(); }}
+                required
                 placeholder={
                   pixKeyType === "cpf" ? "000.000.000-00" :
                   pixKeyType === "cnpj" ? "00.000.000/0000-00" :
