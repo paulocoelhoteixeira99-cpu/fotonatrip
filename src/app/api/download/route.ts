@@ -82,6 +82,16 @@ export async function GET(request: NextRequest) {
     orderItem = item;
   }
 
+  // Fetch file from CDN
+  const fileUrl = `${CDN_URL}/${storagePath}`;
+  const res = await fetch(fileUrl);
+
+  if (!res.ok) {
+    return NextResponse.json({ error: "Failed to fetch file" }, { status: 502 });
+  }
+
+  const blob = await res.blob();
+
   // Track download
   if (orderItem) {
     await supabase
@@ -90,7 +100,12 @@ export async function GET(request: NextRequest) {
       .eq("id", orderItem.id);
   }
 
-  // Redirect to CDN instead of proxying (saves Vercel bandwidth)
-  const fileUrl = `${CDN_URL}/${storagePath}`;
-  return NextResponse.redirect(fileUrl);
+  return new NextResponse(blob, {
+    headers: {
+      "Content-Type": blob.type || "application/octet-stream",
+      "Content-Length": String(blob.size),
+      "Content-Disposition": `attachment; filename="${storagePath.split("/").pop()}"`,
+      "Cache-Control": "private, no-cache",
+    },
+  });
 }
