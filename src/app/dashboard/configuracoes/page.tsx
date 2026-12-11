@@ -201,31 +201,97 @@ export default function ConfiguracoesPage() {
         </div>
       )}
 
-      {/* Mercado Pago Section */}
+      {/* Recebimentos Section */}
       <div className="glass rounded-2xl p-6 mb-6">
-        <h2 className="font-semibold text-sm text-muted uppercase tracking-wider mb-5">
-          Mercado Pago
+        <h2 className="font-semibold text-sm text-muted uppercase tracking-wider mb-2">
+          Como você quer receber
         </h2>
+        <p className="text-xs text-muted mb-6">
+          Escolha como deseja receber o valor das suas vendas. Nos dois casos, a plataforma retém 7% de comissão.
+        </p>
 
-        {mpConnected ? (
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                <CheckCircle className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-sm font-medium">Conta conectada</p>
-                <p className="text-xs text-muted">ID: {mpUserId}</p>
-              </div>
+        {/* Option 1: Pix Key */}
+        <div className="border border-border rounded-xl p-5 mb-4">
+          <div className="flex items-start gap-3 mb-4">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <KeyRound className="w-5 h-5 text-primary" />
             </div>
-            <p className="text-xs text-muted mb-2">
-              Seus pagamentos serao recebidos diretamente na sua conta do Mercado
-              Pago, com 7% de comissao da plataforma retida automaticamente.
-            </p>
-            <p className="text-xs text-yellow-400/80 bg-yellow-400/10 rounded-lg px-3 py-2 mb-4">
-              Importante: para receber pagamentos via Pix, cadastre uma chave
-              Pix na sua conta do Mercado Pago (app &gt; Pix &gt; Cadastrar chave).
-            </p>
+            <div>
+              <p className="text-sm font-medium">Chave Pix</p>
+              <p className="text-xs text-muted mt-1">
+                Cadastre sua chave Pix e receba os repasses das vendas diretamente na sua conta bancária.
+                Os repasses são processados pela plataforma.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm text-muted mb-2 block">Tipo da chave</label>
+              <select
+                value={pixKeyType}
+                onChange={(e) => { setPixKeyType(e.target.value); markChanged(); }}
+                className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary transition-colors [color-scheme:dark]"
+              >
+                <option value="">Selecione o tipo</option>
+                <option value="cpf">CPF</option>
+                <option value="cnpj">CNPJ</option>
+                <option value="email">E-mail</option>
+                <option value="phone">Telefone</option>
+                <option value="random">Chave aleatória</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-sm text-muted mb-2 block">Chave Pix</label>
+              <input
+                type="text"
+                value={pixKey}
+                onChange={(e) => { setPixKey(e.target.value); markChanged(); }}
+                placeholder={
+                  pixKeyType === "cpf" ? "000.000.000-00" :
+                  pixKeyType === "cnpj" ? "00.000.000/0000-00" :
+                  pixKeyType === "email" ? "seu@email.com" :
+                  pixKeyType === "phone" ? "(11) 99999-9999" :
+                  pixKeyType === "random" ? "Chave aleatória do Pix" :
+                  "Selecione o tipo primeiro"
+                }
+                disabled={!pixKeyType}
+                className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary transition-colors placeholder:text-muted/50 disabled:opacity-50"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* OR divider */}
+        <div className="flex items-center gap-4 my-5">
+          <div className="flex-1 h-px bg-border" />
+          <span className="text-xs text-muted font-medium uppercase">ou</span>
+          <div className="flex-1 h-px bg-border" />
+        </div>
+
+        {/* Option 2: Mercado Pago */}
+        <div className="border border-border rounded-xl p-5">
+          <div className="flex items-start gap-3 mb-4">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 ${mpConnected ? "bg-primary/10" : "bg-[#009ee3]/10"}`}>
+              {mpConnected ? (
+                <CheckCircle className="w-5 h-5 text-primary" />
+              ) : (
+                <Link2 className="w-5 h-5 text-[#009ee3]" />
+              )}
+            </div>
+            <div>
+              <p className="text-sm font-medium">Mercado Pago {mpConnected && <span className="text-primary text-xs ml-1">(conectado)</span>}</p>
+              <p className="text-xs text-muted mt-1">
+                {mpConnected
+                  ? `Seus pagamentos são recebidos automaticamente na sua conta do Mercado Pago. ID: ${mpUserId}`
+                  : "Opcional — conecte para receber o valor no ato da venda, automaticamente na sua conta do Mercado Pago. Não tem conta? Sem problema, basta cadastrar a chave Pix acima."
+                }
+              </p>
+            </div>
+          </div>
+
+          {mpConnected ? (
             <button
               onClick={handleDisconnectMP}
               disabled={disconnecting}
@@ -238,27 +304,16 @@ export default function ConfiguracoesPage() {
               )}
               Desconectar
             </button>
-          </div>
-        ) : (
-          <div>
-            <p className="text-sm text-muted mb-3">
-              Conecte sua conta do Mercado Pago para receber pagamentos
-              diretamente. A plataforma retém apenas 7% de comissao.
-            </p>
-            <p className="text-xs text-yellow-400/80 bg-yellow-400/10 rounded-lg px-3 py-2 mb-4">
-              Antes de conectar, certifique-se de ter uma chave Pix cadastrada
-              no seu Mercado Pago (app &gt; Pix &gt; Cadastrar chave) para
-              receber pagamentos via Pix.
-            </p>
+          ) : (
             <a
               href="/api/mp/connect"
-              className="inline-flex items-center gap-2 bg-[#009ee3] hover:bg-[#0088c7] text-white px-6 py-3 rounded-xl font-medium transition-colors text-sm"
+              className="inline-flex items-center gap-2 bg-[#009ee3] hover:bg-[#0088c7] text-white px-5 py-2.5 rounded-xl font-medium transition-colors text-sm"
             >
               <Link2 className="w-4 h-4" />
               Conectar Mercado Pago
             </a>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
@@ -342,52 +397,6 @@ export default function ConfiguracoesPage() {
           </div>
         </div>
 
-        <div className="glass rounded-2xl p-6 space-y-5">
-          <h2 className="font-semibold text-sm text-muted uppercase tracking-wider flex items-center gap-2">
-            <KeyRound className="w-4 h-4" />
-            Chave Pix
-          </h2>
-
-          <div>
-            <label className="text-sm text-muted mb-2 block">Tipo da chave</label>
-            <select
-              value={pixKeyType}
-              onChange={(e) => { setPixKeyType(e.target.value); markChanged(); }}
-              className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary transition-colors [color-scheme:dark]"
-            >
-              <option value="">Selecione o tipo</option>
-              <option value="cpf">CPF</option>
-              <option value="cnpj">CNPJ</option>
-              <option value="email">E-mail</option>
-              <option value="phone">Telefone</option>
-              <option value="random">Chave aleatoria</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-sm text-muted mb-2 block">Chave Pix</label>
-            <input
-              type="text"
-              value={pixKey}
-              onChange={(e) => { setPixKey(e.target.value); markChanged(); }}
-              placeholder={
-                pixKeyType === "cpf" ? "000.000.000-00" :
-                pixKeyType === "cnpj" ? "00.000.000/0000-00" :
-                pixKeyType === "email" ? "seu@email.com" :
-                pixKeyType === "phone" ? "(11) 99999-9999" :
-                pixKeyType === "random" ? "Chave aleatoria do Pix" :
-                "Selecione o tipo primeiro"
-              }
-              disabled={!pixKeyType}
-              className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary transition-colors placeholder:text-muted/50 disabled:opacity-50"
-            />
-          </div>
-
-          <p className="text-xs text-muted">
-            Sua chave Pix e utilizada para receber repasses de vendas em eventos compartilhados.
-            Os repasses são gerados semanalmente (toda sexta-feira) com valor mínimo de R$10,00.
-          </p>
-        </div>
 
         <button
           type="submit"
