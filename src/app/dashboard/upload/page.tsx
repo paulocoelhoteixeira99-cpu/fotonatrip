@@ -471,7 +471,11 @@ export default function UploadPage() {
       )}
 
       {/* Duplicate files modal */}
-      {showDuplicateModal && (
+      {showDuplicateModal && (() => {
+        const dupCount = duplicates.length;
+        const pendingCount = files.filter((f) => f.status === "pending").length;
+        const newCount = pendingCount - dupCount;
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center gap-3 mb-4">
@@ -479,10 +483,10 @@ export default function UploadPage() {
                 <AlertTriangle className="w-5 h-5 text-yellow-500" />
               </div>
               <div>
-                <h3 className="font-semibold">Fotos duplicadas</h3>
+                <h3 className="font-semibold">Fotos duplicadas encontradas</h3>
                 <p className="text-sm text-muted">
-                  {duplicates.length} foto{duplicates.length !== 1 && "s"} ja
-                  existe{duplicates.length === 1 && ""}{duplicates.length !== 1 && "m"} neste evento
+                  {dupCount} de {pendingCount} fotos já existem neste evento
+                  {newCount > 0 && ` (${newCount} ${newCount === 1 ? "é nova" : "são novas"})`}
                 </p>
               </div>
             </div>
@@ -496,17 +500,19 @@ export default function UploadPage() {
             </div>
 
             <div className="flex flex-col gap-2">
+              {newCount > 0 && (
+                <button
+                  onClick={handleDuplicateSkip}
+                  className="w-full bg-primary hover:bg-primary-dark text-white py-2.5 rounded-xl text-sm font-medium transition-colors"
+                >
+                  Enviar apenas as {newCount} foto{newCount !== 1 && "s"} nova{newCount !== 1 && "s"}
+                </button>
+              )}
               <button
                 onClick={handleDuplicateReplace}
-                className="w-full bg-primary hover:bg-primary-dark text-white py-2.5 rounded-xl text-sm font-medium transition-colors"
-              >
-                Substituir existentes
-              </button>
-              <button
-                onClick={handleDuplicateSkip}
                 className="w-full bg-white/5 hover:bg-white/10 text-white py-2.5 rounded-xl text-sm font-medium transition-colors"
               >
-                Ignorar duplicadas
+                Substituir as {dupCount} duplicada{dupCount !== 1 && "s"} e enviar tudo
               </button>
               <button
                 onClick={handleDuplicateCancel}
@@ -517,7 +523,8 @@ export default function UploadPage() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

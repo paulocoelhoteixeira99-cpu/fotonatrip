@@ -2199,7 +2199,10 @@ export default function EventoDetailPage() {
       )}
 
       {/* Duplicate files modal */}
-      {showDupModal && (
+      {showDupModal && (() => {
+        const dupCount = duplicatePhotos.length;
+        const newCount = pendingUploadFiles.length - dupCount;
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center gap-3 mb-4">
@@ -2207,10 +2210,10 @@ export default function EventoDetailPage() {
                 <AlertTriangle className="w-5 h-5 text-yellow-500" />
               </div>
               <div>
-                <h3 className="font-semibold">Fotos duplicadas</h3>
+                <h3 className="font-semibold">Fotos duplicadas encontradas</h3>
                 <p className="text-sm text-muted">
-                  {duplicatePhotos.length} foto{duplicatePhotos.length !== 1 && "s"} ja
-                  existe{duplicatePhotos.length !== 1 && "m"} neste evento
+                  {dupCount} de {pendingUploadFiles.length} fotos já existem neste evento
+                  {newCount > 0 && ` (${newCount} ${newCount === 1 ? "é nova" : "são novas"})`}
                 </p>
               </div>
             </div>
@@ -2224,17 +2227,19 @@ export default function EventoDetailPage() {
             </div>
 
             <div className="flex flex-col gap-2">
+              {newCount > 0 && (
+                <button
+                  onClick={handleDupSkip}
+                  className="w-full bg-primary hover:bg-primary-dark text-white py-2.5 rounded-xl text-sm font-medium transition-colors"
+                >
+                  Enviar apenas as {newCount} foto{newCount !== 1 && "s"} nova{newCount !== 1 && "s"}
+                </button>
+              )}
               <button
                 onClick={handleDupReplace}
-                className="w-full bg-primary hover:bg-primary-dark text-white py-2.5 rounded-xl text-sm font-medium transition-colors"
-              >
-                Substituir existentes
-              </button>
-              <button
-                onClick={handleDupSkip}
                 className="w-full bg-white/5 hover:bg-white/10 text-white py-2.5 rounded-xl text-sm font-medium transition-colors"
               >
-                Ignorar duplicadas
+                Substituir as {dupCount} duplicada{dupCount !== 1 && "s"} e enviar tudo
               </button>
               <button
                 onClick={handleDupCancel}
@@ -2245,7 +2250,8 @@ export default function EventoDetailPage() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
