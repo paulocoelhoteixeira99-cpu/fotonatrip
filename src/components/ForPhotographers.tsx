@@ -161,25 +161,36 @@ export default function ForPhotographers() {
           ))}
         </div>
 
-        {/* CTA */}
+        {/* Pitch + CTA */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 30 }}
           animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.5, delay: 0.6 }}
-          className="mt-14 flex flex-col sm:flex-row justify-center gap-4"
+          transition={{ duration: 0.6, delay: 0.5 }}
+          className="mt-20 text-center max-w-2xl mx-auto"
         >
-          <Link
-            href="/buscar"
-            className="flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full transition-all font-medium glow-green hover:scale-105"
-          >
-            Buscar minhas fotos
-          </Link>
-          <Link
-            href={isPhotographer ? "/dashboard" : "/cadastro"}
-            className="flex items-center justify-center gap-2 glass hover:bg-white/10 text-foreground px-8 py-4 rounded-full transition-all font-medium hover:scale-105"
-          >
-            {isPhotographer ? "Acessar Dashboard" : "Cadastrar grátis como fotógrafo"}
-          </Link>
+          <h3 className="text-3xl md:text-4xl font-bold tracking-tight leading-tight">
+            Venda suas fotos com a{" "}
+            <span className="gradient-text">menor taxa</span> do mercado
+          </h3>
+          <p className="mt-4 text-muted text-lg leading-relaxed">
+            Cadastre-se gratuitamente, envie suas fotos e deixe a inteligência
+            artificial conectar seus clientes às fotos deles. Você foca no que
+            faz de melhor: fotografar.
+          </p>
+          <div className="mt-8 flex flex-col sm:flex-row justify-center gap-4">
+            <Link
+              href="/buscar"
+              className="flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full transition-all font-medium glow-green hover:scale-105"
+            >
+              Buscar minhas fotos
+            </Link>
+            <Link
+              href={isPhotographer ? "/dashboard" : "/cadastro"}
+              className="flex items-center justify-center gap-2 glass hover:bg-white/10 text-foreground px-8 py-4 rounded-full transition-all font-medium hover:scale-105"
+            >
+              {isPhotographer ? "Acessar Dashboard" : "Cadastrar grátis como fotógrafo"}
+            </Link>
+          </div>
         </motion.div>
       </div>
     </section>
