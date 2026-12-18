@@ -21,7 +21,7 @@ const benefits = [
     title: "Busca facial com IA",
     description:
       "Tire uma selfie e encontre suas fotos em segundos, mesmo em eventos com milhares de pessoas.",
-    highlight: true,
+    highlight: false,
   },
   {
     icon: DollarSign,
@@ -98,7 +98,7 @@ export default function ForPhotographers() {
   }, []);
 
   return (
-    <section id="recursos" className="relative py-32" ref={ref}>
+    <section id="para-fotografos" className="relative py-32" ref={ref}>
       <div className="absolute inset-0">
         <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
         <div className="absolute bottom-1/3 left-1/4 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px]" />
@@ -134,27 +134,15 @@ export default function ForPhotographers() {
               initial={{ opacity: 0, y: 40 }}
               animate={isInView ? { opacity: 1, y: 0 } : {}}
               transition={{ duration: 0.5, delay: i * 0.07 }}
-              className={`group rounded-2xl p-7 transition-all duration-300 hover:-translate-y-1 ${
-                benefit.highlight
-                  ? "bg-gradient-to-br from-primary/10 via-surface-light to-surface border border-primary/20 glow-green sm:col-span-2 lg:col-span-2"
-                  : "glass hover:bg-white/5"
-              }`}
+              className="group rounded-2xl p-7 transition-all duration-300 hover:-translate-y-1 glass hover:bg-white/5"
             >
-              <div
-                className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform ${
-                  benefit.highlight ? "bg-primary/20" : "bg-white/5"
-                }`}
-              >
-                <benefit.icon
-                  className={`w-5 h-5 ${
-                    benefit.highlight ? "text-primary" : "text-muted"
-                  } group-hover:text-primary transition-colors`}
-                />
+              <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform bg-white/5">
+                <benefit.icon className="w-5 h-5 text-muted group-hover:text-primary transition-colors" />
               </div>
-              <h3 className={`font-semibold mb-2 ${benefit.highlight ? "text-lg" : "text-sm"}`}>
+              <h3 className="font-semibold mb-2 text-sm">
                 {benefit.title}
               </h3>
-              <p className={`text-muted leading-relaxed ${benefit.highlight ? "text-sm" : "text-xs"}`}>
+              <p className="text-muted leading-relaxed text-xs">
                 {benefit.description}
               </p>
             </motion.div>
@@ -177,16 +165,10 @@ export default function ForPhotographers() {
             artificial conectar seus clientes às fotos deles. Você foca no que
             faz de melhor: fotografar.
           </p>
-          <div className="mt-8 flex flex-col sm:flex-row justify-center gap-4">
-            <Link
-              href="/buscar"
-              className="flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full transition-all font-medium glow-green hover:scale-105"
-            >
-              Buscar minhas fotos
-            </Link>
+          <div className="mt-8 flex justify-center">
             <Link
               href={isPhotographer ? "/dashboard" : "/cadastro"}
-              className="flex items-center justify-center gap-2 glass hover:bg-white/10 text-foreground px-8 py-4 rounded-full transition-all font-medium hover:scale-105"
+              className="flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full transition-all font-medium glow-green hover:scale-105"
             >
               {isPhotographer ? "Acessar Dashboard" : "Cadastrar grátis como fotógrafo"}
             </Link>
