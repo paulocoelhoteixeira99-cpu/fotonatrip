@@ -1780,7 +1780,6 @@ function RecoverySection() {
 
 function PayoutsTab({ data, onRefresh }: { data: { batches: any[]; total_pending_cents: number; total_paid_cents: number; pending_breakdown: { photographer_id: string; business_name: string; pix_key: string | null; pix_key_type: string | null; amount_cents: number; own_photos_cents: number; commission_cents: number; collaborator_cents: number; items_count: number }[] }; onRefresh: () => void }) {
   const [generating, setGenerating] = useState(false);
-  const [fixingOrphans, setFixingOrphans] = useState(false);
   const [markingPaid, setMarkingPaid] = useState<string | null>(null);
 
   async function handleGenerateBatches() {
@@ -1797,22 +1796,6 @@ function PayoutsTab({ data, onRefresh }: { data: { batches: any[]; total_pending
       onRefresh();
     }
     setGenerating(false);
-  }
-
-  async function handleFixOrphans() {
-    if (!confirm("Corrigir payouts pendentes que nao foram vinculados aos lotes pagos?")) return;
-    setFixingOrphans(true);
-    const res = await fetch("/api/admin/payouts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "fix_orphans" }),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      alert(`${json.fixed} payout(s) corrigido(s).`);
-      onRefresh();
-    }
-    setFixingOrphans(false);
   }
 
   async function handleMarkPaid(batchId: string) {
@@ -1837,7 +1820,7 @@ function PayoutsTab({ data, onRefresh }: { data: { batches: any[]; total_pending
       <div className="grid grid-cols-3 gap-4 mb-6">
         <StatCard icon={Wallet} label="Total pendente" value={formatPrice(data.total_pending_cents)} accent="text-yellow-400" />
         <StatCard icon={Check} label="Total pago" value={formatPrice(data.total_paid_cents)} accent="text-primary" />
-        <div className="glass rounded-2xl p-5 flex items-center justify-center gap-3">
+        <div className="glass rounded-2xl p-5 flex items-center justify-center">
           <button
             onClick={handleGenerateBatches}
             disabled={generating}
@@ -1846,16 +1829,6 @@ function PayoutsTab({ data, onRefresh }: { data: { batches: any[]; total_pending
             {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
             Gerar lotes
           </button>
-          {data.pending_breakdown.length > 0 && (
-            <button
-              onClick={handleFixOrphans}
-              disabled={fixingOrphans}
-              className="bg-yellow-500/15 hover:bg-yellow-500/25 text-yellow-400 px-4 py-3 rounded-xl text-xs font-medium transition-colors disabled:opacity-50 flex items-center gap-2"
-            >
-              {fixingOrphans ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
-              Corrigir pendentes
-            </button>
-          )}
         </div>
       </div>
 
