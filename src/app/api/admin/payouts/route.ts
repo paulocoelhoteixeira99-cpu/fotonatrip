@@ -299,14 +299,34 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, batches_created: batchesCreated });
   }
 
-  // Fix orphaned payouts: re-mark paid for batches that were paid but have unlinked payouts
+  // Fix orphaned/stuck payouts: mark paid for batches that were paid but payouts weren't updated
   if (action === "fix_orphans") {
     const { data: paidBatches } = await supa
       .from("payout_batches")
       .select("id, photographer_id")
       .eq("status", "paid");
 
+    const now = new Date().toISOString();
     let fixed = 0;
+
+    // Case 1: Payouts linked to a paid batch but still "pending" (update failed silently)
+    for (const batch of paidBatches || []) {
+      const { data: stuck } = await supa
+        .from("payouts")
+        .select("id")
+        .eq("payout_batch_id", batch.id)
+        .eq("status", "pending");
+
+      if (stuck && stuck.length > 0) {
+        await supa
+          .from("payouts")
+          .update({ status: "paid", paid_at: now })
+          .in("id", stuck.map((p: any) => p.id));
+        fixed += stuck.length;
+      }
+    }
+
+    // Case 2: Orphaned payouts (no batch link) for photographers with paid batches
     for (const batch of paidBatches || []) {
       const { data: orphaned } = await supa
         .from("payouts")
@@ -318,7 +338,7 @@ export async function POST(req: NextRequest) {
       if (orphaned && orphaned.length > 0) {
         await supa
           .from("payouts")
-          .update({ status: "paid", paid_at: new Date().toISOString(), payout_batch_id: batch.id })
+          .update({ status: "paid", paid_at: now, payout_batch_id: batch.id })
           .in("id", orphaned.map((p: any) => p.id));
         fixed += orphaned.length;
       }
