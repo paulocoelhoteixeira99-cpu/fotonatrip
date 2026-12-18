@@ -195,39 +195,33 @@ export async function POST(req: NextRequest) {
       .update({ status: "paid", paid_at: now })
       .eq("id", batch_id);
 
-    // Update linked payouts
-    const { data: linked } = await supa
+    // Step 1: Update payouts linked to this batch
+    await supa
       .from("payouts")
       .update({ status: "paid", paid_at: now })
-      .eq("payout_batch_id", batch_id)
-      .select("id");
+      .eq("payout_batch_id", batch_id);
 
-    const linkedCount = linked?.length ?? 0;
+    // Step 2: Safety net — mark ALL remaining pending payouts for this photographer as paid
+    // This catches orphans (batch_id not linked) and any edge case where step 1 silently failed
+    const { data: remaining } = await supa
+      .from("payouts")
+      .select("id")
+      .eq("photographer_id", batch.photographer_id)
+      .eq("status", "pending");
 
-    // If fewer payouts updated than expected, find orphaned pending payouts for this photographer
-    // This handles cases where generate_batches failed to link payouts to the batch
-    if (linkedCount < batch.items_count) {
-      const { data: orphaned } = await supa
+    let extraFixed = 0;
+    if (remaining && remaining.length > 0) {
+      await supa
         .from("payouts")
-        .select("id, order_items!inner(orders!inner(status))")
-        .eq("photographer_id", batch.photographer_id)
-        .eq("status", "pending")
-        .is("payout_batch_id", null)
-        .eq("order_items.orders.status", "paid");
-
-      if (orphaned && orphaned.length > 0) {
-        const orphanIds = orphaned.map((p: any) => p.id);
-        await supa
-          .from("payouts")
-          .update({ status: "paid", paid_at: now, payout_batch_id: batch_id })
-          .in("id", orphanIds);
-      }
+        .update({ status: "paid", paid_at: now, payout_batch_id: batch_id })
+        .in("id", remaining.map((p: any) => p.id));
+      extraFixed = remaining.length;
     }
 
     // Fire-and-forget email notification
     notifyPayout(batch_id).catch(() => {});
 
-    return NextResponse.json({ success: true, linked: linkedCount, orphaned_fixed: linkedCount < batch.items_count });
+    return NextResponse.json({ success: true, extra_fixed: extraFixed });
   }
 
   if (action === "generate_batches") {
