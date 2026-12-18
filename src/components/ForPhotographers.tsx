@@ -165,13 +165,21 @@ export default function ForPhotographers() {
             artificial conectar seus clientes às fotos deles. Você foca no que
             faz de melhor: fotografar.
           </p>
-          <div className="mt-8 flex justify-center">
+          <div className="mt-8 flex flex-col sm:flex-row justify-center gap-4">
             <Link
-              href={isPhotographer ? "/dashboard" : "/cadastro"}
+              href="/cadastro"
               className="flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full transition-all font-medium glow-green hover:scale-105"
             >
-              {isPhotographer ? "Acessar Dashboard" : "Cadastrar grátis como fotógrafo"}
+              Cadastrar grátis como fotógrafo
             </Link>
+            {isPhotographer && (
+              <Link
+                href="/dashboard"
+                className="flex items-center justify-center gap-2 glass hover:bg-white/10 text-foreground px-8 py-4 rounded-full transition-all font-medium hover:scale-105"
+              >
+                Acessar Dashboard
+              </Link>
+            )}
           </div>
         </motion.div>
       </div>

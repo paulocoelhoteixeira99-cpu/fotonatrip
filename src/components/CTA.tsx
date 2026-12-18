@@ -40,19 +40,13 @@ export default function CTA() {
               <span className="flex items-center gap-1.5"><span className="text-primary">✓</span> Sem app</span>
               <span className="flex items-center gap-1.5"><span className="text-primary">✓</span> Busca por selfie</span>
             </div>
-            <div className="mt-6 flex flex-col sm:flex-row justify-center gap-4">
+            <div className="mt-6 flex justify-center">
               <Link
                 href="/buscar"
                 className="group flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full transition-all font-medium text-lg glow-green hover:scale-105"
               >
                 Buscar minhas fotos
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </Link>
-              <Link
-                href="/cadastro"
-                className="flex items-center justify-center gap-2 bg-white/10 hover:bg-white/15 text-foreground px-8 py-4 rounded-full transition-all font-medium text-lg backdrop-blur hover:scale-105"
-              >
-                Cadastrar grátis como fotógrafo
               </Link>
             </div>
           </div>
