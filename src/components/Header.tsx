@@ -12,8 +12,7 @@ import type { User as SupabaseUser } from "@supabase/supabase-js";
 const navLinks = [
   { href: "/#como-funciona", label: "Como funciona" },
   { href: "/eventos", label: "Eventos", isRoute: true },
-  { href: "/#fotografos", label: "Para fotógrafos" },
-  { href: "/#recursos", label: "Recursos" },
+  { href: "/#recursos", label: "Para fotógrafos" },
 ];
 
 export default function Header() {
