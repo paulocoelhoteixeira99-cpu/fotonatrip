@@ -3,12 +3,14 @@
 import { motion, useInView } from "framer-motion";
 import { useRef, useEffect, useState } from "react";
 import {
-  TrendingUp,
+  Upload,
   Shield,
   Zap,
   DollarSign,
   BarChart3,
   Users,
+  BadgeCheck,
+  Handshake,
 } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -20,14 +22,29 @@ const benefits = [
     description: "A menor taxa do mercado. Você define o preço, você fica com a maior parte.",
   },
   {
+    icon: BadgeCheck,
+    title: "Gratuito, sem mensalidade",
+    description: "R$0 para começar, R$0 por mês. Só paga comissão quando vender.",
+  },
+  {
+    icon: Upload,
+    title: "Upload ilimitado",
+    description: "Envie quantas fotos quiser, sem limite por evento. A plataforma aguenta.",
+  },
+  {
     icon: Zap,
-    title: "Pagamento automático",
+    title: "Pagamento direto via Pix",
     description: "O dinheiro cai direto na sua conta do Mercado Pago. Sem esperar repasses.",
   },
   {
-    icon: BarChart3,
-    title: "Dashboard completo",
-    description: "Acompanhe vendas, visualizações e performance dos seus eventos em tempo real.",
+    icon: Users,
+    title: "Mais clientes com IA",
+    description: "A busca facial traz os clientes até você. Sem precisar procurar um por um.",
+  },
+  {
+    icon: Handshake,
+    title: "Eventos compartilhados",
+    description: "Fotografou com amigo? Convide para o evento e as vendas são divididas automaticamente.",
   },
   {
     icon: Shield,
@@ -35,14 +52,9 @@ const benefits = [
     description: "Marca d'água automática nas previews. Download só após o pagamento.",
   },
   {
-    icon: Users,
-    title: "Mais clientes",
-    description: "A busca facial traz os clientes até você. Sem precisar procurar um por um.",
-  },
-  {
-    icon: TrendingUp,
-    title: "Escale seu negócio",
-    description: "Foque em fotografar. A plataforma cuida da venda, entrega e cobrança.",
+    icon: BarChart3,
+    title: "Dashboard completo",
+    description: "Acompanhe vendas, visualizações e performance dos seus eventos em tempo real.",
   },
 ];
 
@@ -92,9 +104,9 @@ export default function ForPhotographers() {
               <span className="gradient-text">menor taxa</span> do mercado
             </h2>
             <p className="mt-6 text-muted text-lg leading-relaxed">
-              Cadastre-se, envie suas fotos e deixe a inteligência artificial
-              conectar seus clientes às fotos deles. Você foca no que faz de
-              melhor: fotografar.
+              Cadastre-se gratuitamente, envie suas fotos e deixe a inteligência
+              artificial conectar seus clientes às fotos deles. Você foca no que
+              faz de melhor: fotografar.
             </p>
 
             <div className="mt-10 flex flex-col sm:flex-row gap-4">
@@ -114,7 +126,7 @@ export default function ForPhotographers() {
           </motion.div>
 
           {/* Right side - benefits grid */}
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid sm:grid-cols-2 gap-3">
             {benefits.map((benefit, i) => (
               <motion.div
                 key={benefit.title}

@@ -2,7 +2,7 @@
 
 import { motion, useInView } from "framer-motion";
 import { useRef } from "react";
-import { ScanFace, Globe, Lock, Smartphone } from "lucide-react";
+import { ScanFace, Globe, ImageDown, Smartphone } from "lucide-react";
 
 const features = [
   {
@@ -20,10 +20,10 @@ const features = [
     highlight: false,
   },
   {
-    icon: Lock,
-    title: "Privacidade em primeiro lugar",
+    icon: ImageDown,
+    title: "Alta qualidade, sem marca d'água",
     description:
-      "Seus dados faciais são usados apenas para a busca e nunca são compartilhados. As fotos ficam armazenadas com segurança.",
+      "Após a compra, baixe suas fotos em resolução original, sem marca d'água. Prontas para postar e guardar para sempre.",
     highlight: false,
   },
   {

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Search, ArrowRight, Sparkles, Camera, Zap, ShieldCheck } from "lucide-react";
+import { Search, ArrowRight, Sparkles, Camera, Zap, Gift } from "lucide-react";
 import Link from "next/link";
 
 const floatingPhotos = [
@@ -49,9 +49,9 @@ const features = [
     description: "Encontre suas fotos em segundos",
   },
   {
-    icon: ShieldCheck,
-    title: "Seguro e privado",
-    description: "Suas fotos sempre protegidas",
+    icon: Gift,
+    title: "100% gratuito",
+    description: "Busque sem pagar nada",
   },
 ];
 
