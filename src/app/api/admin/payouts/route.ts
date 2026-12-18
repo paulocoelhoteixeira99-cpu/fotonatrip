@@ -176,20 +176,58 @@ export async function POST(req: NextRequest) {
   const { action, batch_id } = body as { action: string; batch_id: string };
 
   if (action === "mark_paid" && batch_id) {
+    // Get batch details to know the photographer
+    const { data: batch } = await supa
+      .from("payout_batches")
+      .select("id, photographer_id, items_count")
+      .eq("id", batch_id)
+      .single();
+
+    if (!batch) {
+      return NextResponse.json({ error: "Lote nao encontrado" }, { status: 404 });
+    }
+
+    const now = new Date().toISOString();
+
+    // Update batch status
     await supa
       .from("payout_batches")
-      .update({ status: "paid", paid_at: new Date().toISOString() })
+      .update({ status: "paid", paid_at: now })
       .eq("id", batch_id);
 
-    await supa
+    // Update linked payouts
+    const { data: linked } = await supa
       .from("payouts")
-      .update({ status: "paid", paid_at: new Date().toISOString() })
-      .eq("payout_batch_id", batch_id);
+      .update({ status: "paid", paid_at: now })
+      .eq("payout_batch_id", batch_id)
+      .select("id");
+
+    const linkedCount = linked?.length ?? 0;
+
+    // If fewer payouts updated than expected, find orphaned pending payouts for this photographer
+    // This handles cases where generate_batches failed to link payouts to the batch
+    if (linkedCount < batch.items_count) {
+      const { data: orphaned } = await supa
+        .from("payouts")
+        .select("id, order_items!inner(orders!inner(status))")
+        .eq("photographer_id", batch.photographer_id)
+        .eq("status", "pending")
+        .is("payout_batch_id", null)
+        .eq("order_items.orders.status", "paid");
+
+      if (orphaned && orphaned.length > 0) {
+        const orphanIds = orphaned.map((p: any) => p.id);
+        await supa
+          .from("payouts")
+          .update({ status: "paid", paid_at: now, payout_batch_id: batch_id })
+          .in("id", orphanIds);
+      }
+    }
 
     // Fire-and-forget email notification
     notifyPayout(batch_id).catch(() => {});
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, linked: linkedCount, orphaned_fixed: linkedCount < batch.items_count });
   }
 
   if (action === "generate_batches") {
@@ -245,16 +283,48 @@ export async function POST(req: NextRequest) {
         .single();
 
       if (batch) {
-        await supa
+        const { error: linkError } = await supa
           .from("payouts")
           .update({ payout_batch_id: batch.id })
           .in("id", group.ids);
+
+        if (linkError) {
+          console.error("Failed to link payouts to batch:", linkError, { batchId: batch.id, payoutIds: group.ids });
+        }
 
         batchesCreated++;
       }
     }
 
     return NextResponse.json({ success: true, batches_created: batchesCreated });
+  }
+
+  // Fix orphaned payouts: re-mark paid for batches that were paid but have unlinked payouts
+  if (action === "fix_orphans") {
+    const { data: paidBatches } = await supa
+      .from("payout_batches")
+      .select("id, photographer_id")
+      .eq("status", "paid");
+
+    let fixed = 0;
+    for (const batch of paidBatches || []) {
+      const { data: orphaned } = await supa
+        .from("payouts")
+        .select("id")
+        .eq("photographer_id", batch.photographer_id)
+        .eq("status", "pending")
+        .is("payout_batch_id", null);
+
+      if (orphaned && orphaned.length > 0) {
+        await supa
+          .from("payouts")
+          .update({ status: "paid", paid_at: new Date().toISOString(), payout_batch_id: batch.id })
+          .in("id", orphaned.map((p: any) => p.id));
+        fixed += orphaned.length;
+      }
+    }
+
+    return NextResponse.json({ success: true, fixed });
   }
 
   return NextResponse.json({ error: "Acao invalida" }, { status: 400 });
