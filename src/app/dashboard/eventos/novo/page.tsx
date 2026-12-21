@@ -347,9 +347,14 @@ export default function NovoEventoPage() {
               </button>
             ))}
           </div>
-          {(searchType === "number" || searchType === "both") && (
+          {searchType === "number" && (
+            <p className="text-xs text-red-400 bg-red-500/5 border border-red-500/20 rounded-lg px-3 py-2">
+              Atenção: com esta opção, o reconhecimento facial estará desativado. Clientes encontrarão fotos apenas pelo número (ex: peito de corrida).
+            </p>
+          )}
+          {searchType === "both" && (
             <p className="text-xs text-muted bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
-              As fotos serão processadas com OCR para detectar números automaticamente (ex: números de peito em corridas).
+              As fotos serão processadas com reconhecimento facial e OCR para detectar números automaticamente.
             </p>
           )}
         </div>

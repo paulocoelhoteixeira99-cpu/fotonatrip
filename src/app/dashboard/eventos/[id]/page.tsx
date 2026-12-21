@@ -1480,7 +1480,7 @@ export default function EventoDetailPage() {
         </div>
         <p className="text-xs text-muted">
           {event.search_type === "face" && "Clientes encontram fotos por reconhecimento facial."}
-          {event.search_type === "number" && "Clientes encontram fotos pelo número (ex: peito de corrida). OCR aplicado ao processar fotos."}
+          {event.search_type === "number" && <span className="text-red-400">Atenção: com esta opção, o reconhecimento facial estará desativado. Clientes encontrarão fotos apenas pelo número (ex: peito de corrida).</span>}
           {event.search_type === "both" && "Clientes podem buscar por rosto ou número."}
         </p>
       </div>}
