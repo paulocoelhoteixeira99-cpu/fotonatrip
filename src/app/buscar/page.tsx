@@ -21,6 +21,7 @@ import {
   ZoomIn,
   ChevronLeft,
   ChevronRight,
+  Hash,
 } from "lucide-react";
 import { useCart, formatPrice, type CartItem } from "@/lib/cart";
 import Link from "next/link";
@@ -45,6 +46,7 @@ interface EventOption {
   event_date_end: string | null;
   photo_count: number;
   cover_url: string | null;
+  search_type: "face" | "number" | "both";
 }
 
 interface SearchResult {
@@ -67,6 +69,9 @@ function BuscarContent() {
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [eventSearch, setEventSearch] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<EventOption | null>(null);
+
+  const [numberInput, setNumberInput] = useState("");
+  const [searchMode, setSearchMode] = useState<"face" | "number">("face");
 
   const [selfie, setSelfie] = useState<string | null>(null);
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
@@ -125,7 +130,7 @@ function BuscarContent() {
     setLoadingEvents(true);
     const { data } = await supabase
       .from("events")
-      .select("id, title, location, city, state, event_date, event_date_end, photo_count, cover_url")
+      .select("id, title, location, city, state, event_date, event_date_end, photo_count, cover_url, search_type")
       .eq("status", "active")
       .order("event_date", { ascending: false, nullsFirst: false });
 
@@ -134,7 +139,10 @@ function BuscarContent() {
 
     if (eventoParam) {
       const found = eventList.find((e) => e.id === eventoParam);
-      if (found) setSelectedEvent(found);
+      if (found) {
+        setSelectedEvent(found);
+        setSearchMode(found.search_type === "face" ? "face" : found.search_type === "number" ? "number" : "face");
+      }
     }
 
     setLoadingEvents(false);
@@ -210,6 +218,37 @@ function BuscarContent() {
     } catch {}
   }
 
+  async function handleNumberSearch() {
+    if (!numberInput.trim() || !selectedEvent) return;
+    setSearching(true);
+
+    const { data, error } = await supabase.rpc("search_photos_by_number", {
+      search_number: numberInput.trim(),
+      filter_event_id: selectedEvent.id,
+    });
+
+    if (error) {
+      console.error("Number search error:", error.message);
+    }
+
+    setResults((data || []).map((item: SearchResult & { detected_number?: string; confidence?: number }) => ({
+      ...item,
+      similarity: item.confidence ?? 1,
+    })));
+    setSearching(false);
+    setSearched(true);
+
+    // Log search for analytics
+    try {
+      const sid = sessionStorage.getItem("fnt_sid") || "unknown";
+      supabase.from("face_search_logs").insert({
+        session_id: sid,
+        event_id: selectedEvent.id,
+        results_count: (data || []).length,
+      }).then(() => {});
+    } catch {}
+  }
+
   function reset() {
     if (selfie) URL.revokeObjectURL(selfie);
     setSelfie(null);
@@ -217,6 +256,7 @@ function BuscarContent() {
     setSearched(false);
     setResults([]);
     setNoFace(false);
+    setNumberInput("");
   }
 
   function resetAll() {
@@ -250,8 +290,10 @@ function BuscarContent() {
             <p className="text-muted max-w-md mx-auto">
               {!selectedEvent
                 ? "Selecione o evento para buscar suas fotos."
-                : !selfie
+                : !selfie && !searched && searchMode === "face"
                 ? "Envie uma selfie e nossa IA vai encontrar suas fotos neste evento."
+                : !searched && searchMode === "number"
+                ? "Digite seu número para encontrar suas fotos neste evento."
                 : ""}
             </p>
           </div>
@@ -269,7 +311,7 @@ function BuscarContent() {
               selectedEvent && !searched ? "bg-primary text-white" : selectedEvent ? "bg-primary/10 text-primary" : "bg-white/5 text-muted"
             }`}>
               <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs">2</span>
-              Selfie
+              {searchMode === "number" ? "Número" : "Selfie"}
             </div>
             <div className="w-8 h-px bg-border" />
             <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-colors ${
@@ -308,7 +350,10 @@ function BuscarContent() {
                   {filteredEvents.map((event) => (
                     <button
                       key={event.id}
-                      onClick={() => setSelectedEvent(event)}
+                      onClick={() => {
+                        setSelectedEvent(event);
+                        setSearchMode(event.search_type === "face" ? "face" : event.search_type === "number" ? "number" : "face");
+                      }}
                       className="group glass rounded-2xl overflow-hidden text-left hover:-translate-y-1 hover:border-primary/50 transition-all duration-300"
                     >
                       <div className="aspect-[16/9] bg-surface-light relative overflow-hidden">
@@ -358,7 +403,7 @@ function BuscarContent() {
                 </div>
               )}
             </div>
-          ) : !selfie ? (
+          ) : (!selfie && searchMode === "face") || (searchMode === "number" && !searched) ? (
             <div>
               <div className="flex items-center justify-center gap-2 mb-8">
                 <div className="glass rounded-full px-4 py-2 flex items-center gap-2 text-sm">
@@ -369,49 +414,110 @@ function BuscarContent() {
                 </div>
               </div>
 
-              <div className="glass rounded-3xl border-2 border-dashed border-border max-w-lg mx-auto">
-                <div className="flex flex-col items-center justify-center py-16 px-6">
-                  <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
-                    <ScanFace className="w-8 h-8 text-primary" />
-                  </div>
-                  <p className="font-medium mb-2">Envie uma selfie</p>
-                  <p className="text-sm text-muted mb-8">Tire uma foto ou escolha da galeria</p>
-                  <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
-                    <button
-                      type="button"
-                      onClick={() => cameraInputRef.current?.click()}
-                      className="flex-1 flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-3 rounded-xl font-medium transition-colors"
-                    >
-                      <Camera className="w-5 h-5" />
-                      Tirar foto
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => galleryInputRef.current?.click()}
-                      className="flex-1 flex items-center justify-center gap-2 glass hover:bg-white/10 px-5 py-3 rounded-xl font-medium transition-colors border border-border"
-                    >
-                      <ImageLucide className="w-5 h-5" />
-                      Galeria
-                    </button>
-                  </div>
-                  <input ref={cameraInputRef} type="file" accept="image/*" capture="user" onChange={handleFileSelect} className="hidden" />
-                  <input ref={galleryInputRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
+              {/* Mode toggle for "both" events */}
+              {selectedEvent.search_type === "both" && (
+                <div className="flex gap-2 max-w-xs mx-auto mb-8">
+                  <button
+                    onClick={() => { setSearchMode("face"); reset(); }}
+                    className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      searchMode === "face" ? "bg-primary text-white" : "glass text-muted hover:bg-white/10"
+                    }`}
+                  >
+                    <ScanFace className="w-4 h-4" />
+                    Selfie
+                  </button>
+                  <button
+                    onClick={() => { setSearchMode("number"); reset(); }}
+                    className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      searchMode === "number" ? "bg-primary text-white" : "glass text-muted hover:bg-white/10"
+                    }`}
+                  >
+                    <Hash className="w-4 h-4" />
+                    Número
+                  </button>
+                </div>
+              )}
 
-                  <div className="flex flex-col items-center gap-4 mt-8 pt-6 border-t border-border w-full max-w-xs">
-                    <Link
-                      href={`/eventos/${selectedEvent.id}`}
-                      className="text-sm text-muted hover:text-foreground transition-colors underline underline-offset-4"
-                    >
-                      Ver todas as fotos do evento
-                    </Link>
-                    <Link
-                      href={`/eventos/${selectedEvent.id}?tab=sem-rosto`}
-                      className="text-sm text-muted hover:text-primary transition-colors underline underline-offset-4"
-                    >
-                      Ver fotos sem rosto identificado
-                    </Link>
+              {searchMode === "face" ? (
+                /* Face search: selfie upload */
+                <div className="glass rounded-3xl border-2 border-dashed border-border max-w-lg mx-auto">
+                  <div className="flex flex-col items-center justify-center py-16 px-6">
+                    <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
+                      <ScanFace className="w-8 h-8 text-primary" />
+                    </div>
+                    <p className="font-medium mb-2">Envie uma selfie</p>
+                    <p className="text-sm text-muted mb-8">Tire uma foto ou escolha da galeria</p>
+                    <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
+                      <button
+                        type="button"
+                        onClick={() => cameraInputRef.current?.click()}
+                        className="flex-1 flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-3 rounded-xl font-medium transition-colors"
+                      >
+                        <Camera className="w-5 h-5" />
+                        Tirar foto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => galleryInputRef.current?.click()}
+                        className="flex-1 flex items-center justify-center gap-2 glass hover:bg-white/10 px-5 py-3 rounded-xl font-medium transition-colors border border-border"
+                      >
+                        <ImageLucide className="w-5 h-5" />
+                        Galeria
+                      </button>
+                    </div>
+                    <input ref={cameraInputRef} type="file" accept="image/*" capture="user" onChange={handleFileSelect} className="hidden" />
+                    <input ref={galleryInputRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
                   </div>
                 </div>
+              ) : (
+                /* Number search: input field */
+                <div className="glass rounded-3xl border-2 border-dashed border-border max-w-lg mx-auto">
+                  <div className="flex flex-col items-center justify-center py-16 px-6">
+                    <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
+                      <Hash className="w-8 h-8 text-primary" />
+                    </div>
+                    <p className="font-medium mb-2">Digite seu número</p>
+                    <p className="text-sm text-muted mb-8">Ex: número do peito, crachá ou identificação</p>
+                    <div className="w-full max-w-xs space-y-4">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={numberInput}
+                        onChange={(e) => setNumberInput(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") handleNumberSearch(); }}
+                        placeholder="Ex: 1234"
+                        className="w-full bg-white/5 border border-border rounded-xl px-4 py-4 text-center text-2xl font-bold tracking-widest focus:outline-none focus:border-primary transition-colors placeholder:text-muted/30 placeholder:text-lg placeholder:font-normal placeholder:tracking-normal"
+                        autoFocus
+                      />
+                      <button
+                        onClick={handleNumberSearch}
+                        disabled={!numberInput.trim() || searching}
+                        className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-3.5 rounded-xl font-medium transition-colors disabled:opacity-50 glow-green"
+                      >
+                        {searching ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Buscando...
+                          </>
+                        ) : (
+                          <>
+                            <Search className="w-5 h-5" />
+                            Buscar fotos
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col items-center gap-4 mt-8 w-full max-w-xs mx-auto">
+                <Link
+                  href={`/eventos/${selectedEvent.id}`}
+                  className="text-sm text-muted hover:text-foreground transition-colors underline underline-offset-4"
+                >
+                  Ver todas as fotos do evento
+                </Link>
               </div>
             </div>
           ) : !searched ? (
@@ -425,7 +531,7 @@ function BuscarContent() {
               </div>
 
               <div className="w-48 h-48 rounded-full overflow-hidden mx-auto mb-8 border-4 border-primary/20 glow-green">
-                <img src={selfie} alt="Sua selfie" className="w-full h-full object-cover" />
+                <img src={selfie!} alt="Sua selfie" className="w-full h-full object-cover" />
               </div>
 
               {noFace && (
@@ -481,11 +587,17 @@ function BuscarContent() {
                       : "Nenhuma foto encontrada"}
                   </h2>
                   {results.length > 0 && (
-                    <p className="text-sm text-muted mt-1">Mostrando as fotos com maior similaridade.</p>
+                    <p className="text-sm text-muted mt-1">
+                      {searchMode === "number"
+                        ? `Fotos com o número ${numberInput}.`
+                        : "Mostrando as fotos com maior similaridade."}
+                    </p>
                   )}
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={reset} className="text-sm text-primary hover:text-primary-light transition-colors font-medium">Nova selfie</button>
+                  <button onClick={reset} className="text-sm text-primary hover:text-primary-light transition-colors font-medium">
+                    {searchMode === "number" ? "Novo número" : "Nova selfie"}
+                  </button>
                   <span className="text-border">|</span>
                   <button onClick={resetAll} className="text-sm text-primary hover:text-primary-light transition-colors font-medium">Outro evento</button>
                 </div>
@@ -495,10 +607,14 @@ function BuscarContent() {
                 <div className="glass rounded-3xl p-10 text-center">
                   <ImageIcon className="w-12 h-12 text-muted/30 mx-auto mb-4" />
                   <p className="text-muted text-sm mb-4 max-w-sm mx-auto">
-                    Não encontramos fotos suas neste evento. Isso pode acontecer se as fotos foram tiradas de costas, de longe ou com o rosto parcialmente coberto.
+                    {searchMode === "number"
+                      ? `Não encontramos fotos com o número "${numberInput}" neste evento. Verifique se o número está correto.`
+                      : "Não encontramos fotos suas neste evento. Isso pode acontecer se as fotos foram tiradas de costas, de longe ou com o rosto parcialmente coberto."}
                   </p>
                   <p className="text-muted text-xs mb-6 max-w-sm mx-auto">
-                    Tente com outra selfie ou navegue pela galeria completa do evento. Suas fotos podem estar lá!
+                    {searchMode === "number"
+                      ? "Tente outro número ou navegue pela galeria completa do evento."
+                      : "Tente com outra selfie ou navegue pela galeria completa do evento. Suas fotos podem estar lá!"}
                   </p>
                   <Link
                     href={`/eventos/${selectedEvent.id}`}
@@ -508,7 +624,9 @@ function BuscarContent() {
                     Ver todas as fotos do evento
                   </Link>
                   <div className="flex flex-col sm:flex-row gap-3 justify-center mt-4">
-                    <button onClick={reset} className="text-sm text-primary hover:text-primary-light transition-colors font-medium">Tentar outra selfie</button>
+                    <button onClick={reset} className="text-sm text-primary hover:text-primary-light transition-colors font-medium">
+                      {searchMode === "number" ? "Tentar outro número" : "Tentar outra selfie"}
+                    </button>
                     <button onClick={resetAll} className="text-sm text-primary hover:text-primary-light transition-colors font-medium">Trocar evento</button>
                   </div>
                 </div>
@@ -620,12 +738,14 @@ function BuscarContent() {
                   >
                     Ver todas as fotos do evento
                   </Link>
-                  <Link
-                    href={`/eventos/${selectedEvent.id}?tab=sem-rosto`}
-                    className="block text-sm text-primary hover:text-primary-dark transition-colors font-medium"
-                  >
-                    Ver fotos sem rosto identificado
-                  </Link>
+                  {searchMode === "face" && (
+                    <Link
+                      href={`/eventos/${selectedEvent.id}?tab=sem-rosto`}
+                      className="block text-sm text-primary hover:text-primary-dark transition-colors font-medium"
+                    >
+                      Ver fotos sem rosto identificado
+                    </Link>
+                  )}
                 </div>
                 </>
               )}

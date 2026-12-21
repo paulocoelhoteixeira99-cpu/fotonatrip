@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, CalendarClock, DollarSign, Package, Users, Info } from "lucide-react";
+import { ArrowLeft, Loader2, CalendarClock, DollarSign, Package, Users, Info, ScanFace, Hash } from "lucide-react";
 import Link from "next/link";
 
 const BRAZILIAN_STATES = [
@@ -34,6 +34,7 @@ export default function NovoEventoPage() {
   const [priceInput, setPriceInput] = useState("15,00");
   const [packagePriceInput, setPackagePriceInput] = useState("");
   const [videoPriceInput, setVideoPriceInput] = useState("");
+  const [searchType, setSearchType] = useState<"face" | "number" | "both">("face");
   const [isShared, setIsShared] = useState(false);
   const [commissionPct, setCommissionPct] = useState("10");
   const [cities, setCities] = useState<string[]>([]);
@@ -136,6 +137,7 @@ export default function NovoEventoPage() {
       price_per_photo_cents: priceCents,
       package_price_cents: packageCents,
       video_price_cents: videoCents,
+      search_type: searchType,
       is_shared: isShared,
       collaborator_commission_pct: isShared ? commissionPctNum : 0,
     });
@@ -315,11 +317,48 @@ export default function NovoEventoPage() {
           )}
         </div>
 
+        {/* Search Type */}
+        <div className="glass rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-medium flex items-center gap-2">
+            <ScanFace className="w-4 h-4 text-primary" />
+            Tipo de busca
+          </h3>
+          <p className="text-xs text-muted">
+            Como os clientes vão encontrar suas fotos neste evento.
+          </p>
+          <div className="flex gap-2">
+            {([
+              { value: "face" as const, label: "Reconhecimento facial", icon: ScanFace },
+              { value: "number" as const, label: "Número", icon: Hash },
+              { value: "both" as const, label: "Ambos", icon: null },
+            ]).map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setSearchType(value)}
+                className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium transition-colors border border-transparent ${
+                  searchType === value
+                    ? "bg-primary text-white"
+                    : "glass hover:bg-white/10 text-muted"
+                }`}
+              >
+                {Icon && <Icon className="w-4 h-4" />}
+                {label}
+              </button>
+            ))}
+          </div>
+          {(searchType === "number" || searchType === "both") && (
+            <p className="text-xs text-muted bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
+              As fotos serão processadas com OCR para detectar números automaticamente (ex: números de peito em corridas).
+            </p>
+          )}
+        </div>
+
         {/* Pricing */}
         <div className="glass rounded-2xl p-5 space-y-4">
           <h3 className="text-sm font-medium flex items-center gap-2">
             <DollarSign className="w-4 h-4 text-primary" />
-            Precos
+            Preços
           </h3>
 
           <div>

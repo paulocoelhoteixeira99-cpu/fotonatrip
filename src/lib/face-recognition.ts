@@ -57,6 +57,12 @@ export async function getEmbeddingFromFile(
   return data.embedding;
 }
 
+export interface DetectedNumber {
+  number: string;
+  confidence: number;
+  bbox: number[];
+}
+
 export interface ProcessResult {
   original_path: string;
   watermark_path: string;
@@ -65,18 +71,21 @@ export interface ProcessResult {
   file_size: number;
   embeddings: { embedding: number[]; bbox: number[] }[];
   faces_found: number;
+  detected_numbers?: DetectedNumber[];
 }
 
 export async function processPhoto(
   file: File,
   photographerId: string,
   eventId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  searchType?: string
 ): Promise<ProcessResult | null> {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("photographer_id", photographerId);
   formData.append("event_id", eventId);
+  if (searchType) formData.append("search_type", searchType);
 
   const res = await fetch(`${API_URL}/process-photo`, {
     method: "POST",

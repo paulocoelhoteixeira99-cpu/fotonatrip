@@ -35,6 +35,7 @@ import {
   RefreshCw,
   Info,
   Film,
+  Hash,
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 
@@ -70,6 +71,7 @@ interface Event {
   package_price_cents: number | null;
   video_price_cents: number | null;
   video_count: number;
+  search_type: "face" | "number" | "both";
   is_shared: boolean;
   invite_code: string | null;
   collaborator_commission_pct: number;
@@ -654,7 +656,7 @@ export default function EventoDetailPage() {
     async function uploadOne(file: File) {
       if (abort.signal.aborted) return;
 
-      const result = await processPhoto(file, user!.id, event!.id, abort.signal);
+      const result = await processPhoto(file, user!.id, event!.id, abort.signal, event!.search_type);
 
       if (!result) {
         doneCount++;
@@ -687,6 +689,22 @@ export default function EventoDetailPage() {
             bbox_y: face.bbox[1],
             bbox_w: face.bbox[2] - face.bbox[0],
             bbox_h: face.bbox[3] - face.bbox[1],
+          });
+        }
+      }
+
+      // Insert detected numbers (OCR)
+      if (photoData && result.detected_numbers && result.detected_numbers.length > 0) {
+        for (const num of result.detected_numbers) {
+          await supabase.from("photo_numbers").insert({
+            photo_id: photoData.id,
+            event_id: event!.id,
+            detected_number: num.number,
+            confidence: num.confidence,
+            bbox_x: num.bbox[0],
+            bbox_y: num.bbox[1],
+            bbox_w: num.bbox[2],
+            bbox_h: num.bbox[3],
           });
         }
       }
@@ -907,6 +925,7 @@ export default function EventoDetailPage() {
           const formData = new FormData();
           formData.append("storage_path", photo.storage_path);
           formData.append("watermark_path", wmPath);
+          if (event) formData.append("search_type", event.search_type);
 
           const reprocessRes = await fetch(`${API_URL}/reprocess-photo`, {
             method: "POST",
@@ -927,6 +946,23 @@ export default function EventoDetailPage() {
                 embedding,
               });
               totalFaces++;
+            }
+
+            // Insert detected numbers (OCR) — delete old first
+            if (data.detected_numbers && data.detected_numbers.length > 0) {
+              await supabase.from("photo_numbers").delete().eq("photo_id", photo.id);
+              for (const num of data.detected_numbers) {
+                await supabase.from("photo_numbers").insert({
+                  photo_id: photo.id,
+                  event_id: event!.id,
+                  detected_number: num.number,
+                  confidence: num.confidence,
+                  bbox_x: num.bbox[0],
+                  bbox_y: num.bbox[1],
+                  bbox_w: num.bbox[2],
+                  bbox_h: num.bbox[3],
+                });
+              }
             }
 
             // Always update watermark_path (new path busts CDN cache)
@@ -1405,6 +1441,42 @@ export default function EventoDetailPage() {
           {event.status === "active" && "Evento visível para clientes no site."}
           {event.status === "inactive" && "Evento oculto. Clientes não conseguem ver."}
           {event.status === "scheduled" && "Evento visível no site, mas as fotos só serão liberadas na data definida."}
+        </p>
+      </div>}
+
+      {/* Search Type — owner only */}
+      {isOwner && <div className="glass rounded-2xl p-5 mb-6 space-y-3">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <ScanFace className="w-4 h-4 text-primary" />
+          Tipo de busca
+        </div>
+        <div className="flex gap-2">
+          {([
+            { value: "face" as const, label: "Facial", icon: ScanFace },
+            { value: "number" as const, label: "Número", icon: Hash },
+            { value: "both" as const, label: "Ambos", icon: null },
+          ]).map(({ value, label, icon: Icon }) => (
+            <button
+              key={value}
+              onClick={async () => {
+                await supabase.from("events").update({ search_type: value }).eq("id", event.id);
+                setEvent({ ...event, search_type: value });
+              }}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium transition-colors border border-transparent ${
+                event.search_type === value
+                  ? "bg-primary text-white"
+                  : "glass hover:bg-white/10 text-muted"
+              }`}
+            >
+              {Icon && <Icon className="w-4 h-4" />}
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted">
+          {event.search_type === "face" && "Clientes encontram fotos por reconhecimento facial."}
+          {event.search_type === "number" && "Clientes encontram fotos pelo número (ex: peito de corrida). OCR aplicado ao processar fotos."}
+          {event.search_type === "both" && "Clientes podem buscar por rosto ou número."}
         </p>
       </div>}
 

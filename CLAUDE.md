@@ -41,7 +41,7 @@ src/
     esqueci-senha/              # Solicitar reset de senha
     redefinir-senha/            # Redefinir senha (link do email)
     auth/callback/              # OAuth callback (cria profile, trata role)
-    buscar/                     # Busca facial 3 etapas (evento > selfie > resultados)
+    buscar/                     # Busca 3 etapas (evento > selfie/numero > resultados) — suporta face, number ou both
     eventos/                    # Lista publica de eventos (paginado, filtros, ?fotografo=ID)
     eventos/[id]/               # Galeria publica do evento (tabs: Todas / Sem rosto)
     carrinho/                   # Carrinho de compras (agrupa por evento)
@@ -105,10 +105,11 @@ supabase/
 |--------|-----------|
 | `profiles` | Extensao de auth.users (full_name, role: client/photographer/admin) |
 | `photographers` | Dados extras do fotografo (business_name, phone, city, state, mp_*) |
-| `events` | Eventos com status (active/inactive/scheduled), preco, pacote, is_shared, invite_code, collaborator_commission_pct, event_date + event_date_end (range) |
+| `events` | Eventos com status (active/inactive/scheduled), preco, pacote, is_shared, invite_code, collaborator_commission_pct, event_date + event_date_end (range), search_type (face/number/both) |
 | `event_collaborators` | Fotografos convidados para eventos compartilhados (event_id, photographer_id, accepted_at) |
 | `photos` | Fotos com paths (storage, watermark), status (processing/ready/failed), preco em centavos |
 | `face_embeddings` | Embeddings 512d (vector) com bounding box por face detectada |
+| `photo_numbers` | Numeros detectados por OCR (detected_number, confidence, bbox) |
 | `orders` | Pedidos (client_id, status, total_cents, platform_fee_cents, payment_id, payment_method, coupon_id/code/discount_cents) |
 | `order_items` | Itens do pedido (photo_id, photographer_id, price_cents, downloaded_at) |
 | `coupons` | Cupons de desconto (code, discount_type, discount_value, max_uses, expires_at) |
@@ -125,6 +126,7 @@ supabase/
 - `sync_event_photo_prices()` — trigger on events UPDATE price: sincroniza para todas as fotos
 - `set_photo_price_from_event()` — trigger BEFORE INSERT on photos: herda preco do evento
 - `search_faces_by_embedding()` — RPC: busca facial por similaridade coseno (512d, threshold 0.4)
+- `search_photos_by_number()` — RPC: busca fotos por numero detectado (OCR) em evento
 - `activate_scheduled_events()` — RPC: ativa eventos agendados cuja data ja passou
 - `photographer_has_order_items()` — SECURITY DEFINER: verifica se fotografo tem itens no pedido
 - `admin_overview_totals(p_from, p_to)` — RPC: totais financeiros agregados (1 row)
@@ -164,6 +166,15 @@ supabase/
 - Maximo 50 resultados por busca
 - Buscas logadas em `face_search_logs` para analytics
 - Upload: INSERT individual de embeddings (nao batch) para evitar timeout no HNSW
+
+### Reconhecimento por Numero (OCR)
+- Eventos com `search_type` = `'face'` (default) | `'number'` | `'both'`
+- Tesseract OCR no servidor FastAPI (pytesseract) — leve, sem PyTorch
+- Preprocessing: adaptive threshold, OTSU, CLAHE + multiplos PSM modes
+- Numeros detectados salvos na tabela `photo_numbers` (1-5 digitos, confidence >= 40%)
+- Busca por numero: RPC `search_photos_by_number()` (match exato)
+- `/buscar`: campo de numero grande quando evento tem search_type number/both; toggle face/numero quando both
+- `/process-photo` e `/reprocess-photo` aceitam param `search_type` para rodar OCR condicionalmente
 
 ### Carrinho
 - Persistido em localStorage (chave: `fotonatrip_cart`)
