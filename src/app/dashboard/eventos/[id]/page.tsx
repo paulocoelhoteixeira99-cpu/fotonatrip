@@ -910,6 +910,7 @@ export default function EventoDetailPage() {
       }
 
       let totalFaces = 0;
+      let totalNumbers = 0;
       let successCount = 0;
       let errors = 0;
       for (let i = 0; i < allPhotos.length; i++) {
@@ -962,6 +963,7 @@ export default function EventoDetailPage() {
                   bbox_w: num.bbox[2],
                   bbox_h: num.bbox[3],
                 });
+                totalNumbers++;
               }
             }
 
@@ -979,7 +981,10 @@ export default function EventoDetailPage() {
       }
 
       const errorMsg = errors > 0 ? ` (${errors} erro(s))` : "";
-      setReprocessStatus(`Concluido! ${successCount} watermark(s) atualizadas, ${totalFaces} rosto(s) detectado(s).${errorMsg}`);
+      const parts = [`${successCount} watermark(s) atualizadas`];
+      if (totalFaces > 0) parts.push(`${totalFaces} rosto(s) detectado(s)`);
+      if (totalNumbers > 0) parts.push(`${totalNumbers} numero(s) detectado(s)`);
+      setReprocessStatus(`Concluido! ${parts.join(", ")}.${errorMsg}`);
 
       // Reload photos to reflect updated watermarks
       await reloadPhotosAndCounts();
