@@ -1129,53 +1129,6 @@ export default function EventoDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {isOwner && (
-            <>
-              <button
-                onClick={() => { setHasSoldPhotos(null); checkSoldPhotos(); setShowDeleteConfirm(true); }}
-                className="flex items-center gap-2 text-sm text-muted hover:text-red-400 hover:bg-red-400/10 px-4 py-2.5 rounded-xl transition-colors"
-              >
-                <Trash2 className="w-4 h-4" />
-                Excluir
-              </button>
-              <button
-                onClick={startEditing}
-                className="flex items-center gap-2 text-sm text-muted hover:text-primary hover:bg-primary/10 px-4 py-2.5 rounded-xl transition-colors"
-              >
-                <Pencil className="w-4 h-4" />
-                Editar
-              </button>
-              <button
-                onClick={() => coverInputRef.current?.click()}
-                disabled={uploadingCover}
-                className="flex items-center gap-2 text-sm text-muted hover:text-primary hover:bg-primary/10 px-4 py-2.5 rounded-xl transition-colors disabled:opacity-50"
-              >
-                {uploadingCover ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
-                {uploadingCover ? "Enviando..." : "Foto de capa"}
-              </button>
-              <input
-                ref={coverInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) handleUploadCover(file);
-                  e.target.value = "";
-                }}
-              />
-              {totalPhotos > 0 && (
-                <button
-                  onClick={handleReprocessAll}
-                  disabled={reprocessing}
-                  className="flex items-center gap-2 text-sm text-muted hover:text-primary hover:bg-primary/10 px-4 py-2.5 rounded-xl transition-colors disabled:opacity-50"
-                >
-                  <ScanFace className="w-4 h-4" />
-                  {reprocessing ? "Processando..." : "Reprocessar fotos"}
-                </button>
-              )}
-            </>
-          )}
           <label className="flex items-center gap-2 bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap">
           {uploading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -1209,6 +1162,53 @@ export default function EventoDetailPage() {
             />
           </label>
         </div>
+        {isOwner && (
+          <div className="flex flex-wrap items-center gap-2 mt-3">
+            <button
+              onClick={startEditing}
+              className="flex items-center gap-2 text-sm text-muted hover:text-primary hover:bg-primary/10 px-3 py-2 rounded-xl transition-colors"
+            >
+              <Pencil className="w-4 h-4" />
+              Editar
+            </button>
+            <button
+              onClick={() => coverInputRef.current?.click()}
+              disabled={uploadingCover}
+              className="flex items-center gap-2 text-sm text-muted hover:text-primary hover:bg-primary/10 px-3 py-2 rounded-xl transition-colors disabled:opacity-50"
+            >
+              {uploadingCover ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
+              {uploadingCover ? "Enviando..." : "Foto de capa"}
+            </button>
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleUploadCover(file);
+                e.target.value = "";
+              }}
+            />
+            {totalPhotos > 0 && (
+              <button
+                onClick={handleReprocessAll}
+                disabled={reprocessing}
+                className="flex items-center gap-2 text-sm text-muted hover:text-primary hover:bg-primary/10 px-3 py-2 rounded-xl transition-colors disabled:opacity-50"
+              >
+                <ScanFace className="w-4 h-4" />
+                {reprocessing ? "Processando..." : "Reprocessar fotos"}
+              </button>
+            )}
+            <button
+              onClick={() => { setHasSoldPhotos(null); checkSoldPhotos(); setShowDeleteConfirm(true); }}
+              className="flex items-center gap-2 text-sm text-muted hover:text-red-400 hover:bg-red-400/10 px-3 py-2 rounded-xl transition-colors"
+            >
+              <Trash2 className="w-4 h-4" />
+              Excluir evento
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Edit modal */}

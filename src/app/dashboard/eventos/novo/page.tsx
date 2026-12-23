@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, CalendarClock, DollarSign, Package, Users, Info, ScanFace, Hash, ImagePlus, X } from "lucide-react";
+import { ArrowLeft, Loader2, CalendarClock, DollarSign, Package, Users, Info, ScanFace, Hash, ImagePlus, Trash2 } from "lucide-react";
 import Link from "next/link";
 
 const BRAZILIAN_STATES = [
@@ -238,15 +238,17 @@ export default function NovoEventoPage() {
         <div>
           <label className="text-sm text-muted mb-2 block">Foto de capa</label>
           {coverPreview ? (
-            <div className="relative w-full aspect-[16/9] rounded-xl overflow-hidden border border-border">
+            <div className="group relative w-full aspect-[16/9] rounded-xl overflow-hidden border border-border">
               <img src={coverPreview} alt="Capa" className="w-full h-full object-cover" />
-              <button
-                type="button"
-                onClick={() => { setCoverFile(null); setCoverPreview(null); }}
-                className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-full p-1.5 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
+                <button
+                  type="button"
+                  onClick={() => { setCoverFile(null); setCoverPreview(null); }}
+                  className="p-3 bg-red-500/80 hover:bg-red-500 rounded-xl text-white transition-colors"
+                >
+                  <Trash2 className="w-5 h-5" />
+                </button>
+              </div>
             </div>
           ) : (
             <label className="flex flex-col items-center justify-center w-full aspect-[16/9] rounded-xl border-2 border-dashed border-border hover:border-primary/50 cursor-pointer transition-colors bg-white/5">
