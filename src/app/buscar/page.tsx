@@ -820,7 +820,7 @@ function BuscarContent() {
                 alt=""
                 className="w-full max-h-[80vh] object-contain rounded-xl"
               />
-              <p className="text-xs text-muted mt-2 px-1">Foto por <span className="text-foreground font-medium">{previewPhoto.photographer_name}</span></p>
+              <p className="text-xs text-muted mt-2 px-1">Foto por <span className="text-foreground font-medium">{previewPhoto.photographer_name}</span> — Após a compra, você terá acesso à imagem em alta resolução.</p>
               <div className="mt-2 flex items-center justify-between glass rounded-xl p-3">
                 <p className="text-sm font-semibold">{formatPrice(previewPhoto.price_cents)}</p>
                 {isInCart(previewPhoto.photo_id) ? (

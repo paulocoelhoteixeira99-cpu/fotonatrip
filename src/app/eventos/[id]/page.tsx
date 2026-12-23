@@ -927,7 +927,7 @@ export default function EventoPublicPage() {
                 const displayName = (selectedPhoto.photographer_id && photographerNames.get(selectedPhoto.photographer_id))
                   || photographer?.business_name || photographer?.full_name || null;
                 return displayName ? (
-                  <p className="text-xs text-muted mt-2 px-1">Foto por <span className="text-foreground font-medium">{displayName}</span></p>
+                  <p className="text-xs text-muted mt-2 px-1">Foto por <span className="text-foreground font-medium">{displayName}</span> — Após a compra, você terá acesso à imagem em alta resolução.</p>
                 ) : null;
               })()}
 
