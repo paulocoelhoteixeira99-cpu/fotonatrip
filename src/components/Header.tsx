@@ -152,7 +152,7 @@ export default function Header() {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 8, scale: 0.95 }}
                       transition={{ duration: 0.15 }}
-                      className="absolute right-0 top-full mt-2 w-56 glass rounded-xl border border-border shadow-2xl overflow-hidden"
+                      className="absolute right-0 top-full mt-2 w-56 bg-[#111111] rounded-xl border border-border shadow-2xl overflow-hidden"
                     >
                       {/* User info */}
                       <div className="px-4 py-3 border-b border-border">
