@@ -2007,8 +2007,8 @@ export default function EventoDetailPage() {
       ) : (
         <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 transition-opacity ${loadingPhotos ? "opacity-50 pointer-events-none" : ""}`}>
           {photos.map((photo) => {
-            const url = getPhotoUrl(photo.storage_path);
-            const isCover = event.cover_url === url;
+            const url = getPhotoUrl(photo.watermark_path || photo.storage_path);
+            const isCover = event.cover_url === url || event.cover_url === getPhotoUrl(photo.storage_path);
             const isOwnPhoto = photo.photographer_id === currentUserId;
             const canDelete = isOwner || isOwnPhoto;
 
