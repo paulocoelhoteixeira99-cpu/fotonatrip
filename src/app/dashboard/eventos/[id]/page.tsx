@@ -154,6 +154,8 @@ export default function EventoDetailPage() {
   const [videoUploadDone, setVideoUploadDone] = useState(0);
   const [videoUploadTotal, setVideoUploadTotal] = useState(0);
   const [activeTab, setActiveTab] = useState<"photos" | "videos">("photos");
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const uploadProgressRef = useRef<HTMLDivElement | null>(null);
   const videoUploadProgressRef = useRef<HTMLDivElement | null>(null);
@@ -752,6 +754,33 @@ export default function EventoDetailPage() {
     setCoverToConfirm(null);
   }
 
+  async function handleUploadCover(file: File) {
+    if (!event) return;
+    setUploadingCover(true);
+    try {
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+      const API_KEY = process.env.NEXT_PUBLIC_API_KEY || "";
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("photographer_id", event.photographer_id);
+      formData.append("event_id", event.id);
+      const res = await fetch(`${API_URL}/upload-cover`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${API_KEY}` },
+        body: formData,
+      });
+      if (res.ok) {
+        const { cover_url } = await res.json();
+        await supabase.from("events").update({ cover_url }).eq("id", event.id);
+        setEvent({ ...event, cover_url });
+      }
+    } catch {
+      // silent fail
+    } finally {
+      setUploadingCover(false);
+    }
+  }
+
   async function confirmDeletePhoto() {
     if (!photoToDelete) return;
     setDeletingPhoto(true);
@@ -915,7 +944,8 @@ export default function EventoDetailPage() {
       let errors = 0;
       for (let i = 0; i < allPhotos.length; i++) {
         const photo = allPhotos[i];
-        setReprocessStatus(`Reprocessando foto ${i + 1} de ${allPhotos.length}...`);
+        const partial = [totalFaces > 0 && `${totalFaces} rosto(s)`, totalNumbers > 0 && `${totalNumbers} numero(s)`].filter(Boolean).join(", ");
+        setReprocessStatus(`Reprocessando foto ${i + 1} de ${allPhotos.length}...${partial ? ` (${partial})` : ""}`);
 
         try {
           // Generate new watermark path with timestamp to bust CDN cache
@@ -1115,6 +1145,25 @@ export default function EventoDetailPage() {
                 <Pencil className="w-4 h-4" />
                 Editar
               </button>
+              <button
+                onClick={() => coverInputRef.current?.click()}
+                disabled={uploadingCover}
+                className="flex items-center gap-2 text-sm text-muted hover:text-primary hover:bg-primary/10 px-4 py-2.5 rounded-xl transition-colors disabled:opacity-50"
+              >
+                {uploadingCover ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
+                {uploadingCover ? "Enviando..." : "Foto de capa"}
+              </button>
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUploadCover(file);
+                  e.target.value = "";
+                }}
+              />
               {totalPhotos > 0 && (
                 <button
                   onClick={handleReprocessAll}

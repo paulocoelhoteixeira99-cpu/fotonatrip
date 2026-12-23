@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, CalendarClock, DollarSign, Package, Users, Info, ScanFace, Hash } from "lucide-react";
+import { ArrowLeft, Loader2, CalendarClock, DollarSign, Package, Users, Info, ScanFace, Hash, ImagePlus, X } from "lucide-react";
 import Link from "next/link";
 
 const BRAZILIAN_STATES = [
@@ -40,6 +40,8 @@ export default function NovoEventoPage() {
   const [cities, setCities] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [hasPixKey, setHasPixKey] = useState<boolean | null>(null);
   const router = useRouter();
   const supabase = createClient();
@@ -123,7 +125,7 @@ export default function NovoEventoPage() {
       return;
     }
 
-    const { error } = await supabase.from("events").insert({
+    const { data: eventData, error } = await supabase.from("events").insert({
       photographer_id: user.id,
       title,
       description: description || null,
@@ -140,12 +142,35 @@ export default function NovoEventoPage() {
       search_type: searchType,
       is_shared: isShared,
       collaborator_commission_pct: isShared ? commissionPctNum : 0,
-    });
+    }).select("id").single();
 
-    if (error) {
+    if (error || !eventData) {
       setError("Erro ao criar evento. Tente novamente.");
       setLoading(false);
       return;
+    }
+
+    // Upload cover photo if selected
+    if (coverFile) {
+      try {
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+        const API_KEY = process.env.NEXT_PUBLIC_API_KEY || "";
+        const formData = new FormData();
+        formData.append("file", coverFile);
+        formData.append("photographer_id", user.id);
+        formData.append("event_id", eventData.id);
+        const coverRes = await fetch(`${API_URL}/upload-cover`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${API_KEY}` },
+          body: formData,
+        });
+        if (coverRes.ok) {
+          const { cover_url } = await coverRes.json();
+          await supabase.from("events").update({ cover_url }).eq("id", eventData.id);
+        }
+      } catch {
+        // Cover upload failed silently — event was created successfully
+      }
     }
 
     router.push("/dashboard/eventos");
@@ -207,6 +232,42 @@ export default function NovoEventoPage() {
             rows={3}
             className="w-full bg-white/5 border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary transition-colors placeholder:text-muted/50 resize-none"
           />
+        </div>
+
+        {/* Cover photo */}
+        <div>
+          <label className="text-sm text-muted mb-2 block">Foto de capa</label>
+          {coverPreview ? (
+            <div className="relative w-full aspect-[16/9] rounded-xl overflow-hidden border border-border">
+              <img src={coverPreview} alt="Capa" className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => { setCoverFile(null); setCoverPreview(null); }}
+                className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-full p-1.5 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <label className="flex flex-col items-center justify-center w-full aspect-[16/9] rounded-xl border-2 border-dashed border-border hover:border-primary/50 cursor-pointer transition-colors bg-white/5">
+              <ImagePlus className="w-8 h-8 text-muted mb-2" />
+              <span className="text-xs text-muted">Clique para selecionar uma imagem</span>
+              <span className="text-[10px] text-muted/60 mt-1">Esta imagem não será vendida, serve apenas como capa do evento</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    setCoverFile(file);
+                    setCoverPreview(URL.createObjectURL(file));
+                  }
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          )}
         </div>
 
         <div>
