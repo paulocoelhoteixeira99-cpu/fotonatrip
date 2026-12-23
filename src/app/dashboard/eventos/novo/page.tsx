@@ -330,7 +330,8 @@ export default function NovoEventoPage() {
             {([
               { value: "face" as const, label: "Reconhecimento facial", icon: ScanFace },
               { value: "number" as const, label: "Número", icon: Hash },
-              { value: "both" as const, label: "Ambos", icon: null },
+              // TODO: reativar quando servidor tiver 8GB RAM (ambos consome muita memoria)
+              // { value: "both" as const, label: "Ambos", icon: null },
             ]).map(({ value, label, icon: Icon }) => (
               <button
                 key={value}
@@ -352,11 +353,12 @@ export default function NovoEventoPage() {
               Atenção: com esta opção, o reconhecimento facial estará desativado. Clientes encontrarão fotos apenas pelo número (ex: peito de corrida).
             </p>
           )}
+          {/* TODO: reativar quando servidor tiver 8GB RAM
           {searchType === "both" && (
             <p className="text-xs text-muted bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
               As fotos serão processadas com reconhecimento facial e OCR para detectar números automaticamente.
             </p>
-          )}
+          )} */}
         </div>
 
         {/* Pricing */}
