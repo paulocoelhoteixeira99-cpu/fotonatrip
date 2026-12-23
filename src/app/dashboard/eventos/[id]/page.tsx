@@ -1487,7 +1487,8 @@ export default function EventoDetailPage() {
           {([
             { value: "face" as const, label: "Facial", icon: ScanFace },
             { value: "number" as const, label: "Número", icon: Hash },
-            { value: "both" as const, label: "Ambos", icon: null },
+            // TODO: reativar quando servidor tiver 8GB RAM
+            // { value: "both" as const, label: "Ambos", icon: null },
           ]).map(({ value, label, icon: Icon }) => (
             <button
               key={value}
@@ -1509,7 +1510,8 @@ export default function EventoDetailPage() {
         <p className="text-xs text-muted">
           {event.search_type === "face" && "Clientes encontram fotos por reconhecimento facial."}
           {event.search_type === "number" && <span className="text-red-400">Atenção: com esta opção, o reconhecimento facial estará desativado. Clientes encontrarão fotos apenas pelo número (ex: peito de corrida).</span>}
-          {event.search_type === "both" && "Clientes podem buscar por rosto ou número."}
+          {/* TODO: reativar quando servidor tiver 8GB RAM */}
+          {/* {event.search_type === "both" && "Clientes podem buscar por rosto ou número."} */}
         </p>
       </div>}
 
